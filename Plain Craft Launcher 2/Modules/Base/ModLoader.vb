@@ -217,6 +217,7 @@ Public Module ModLoader
                 Thread.Sleep(10)
             Loop
             If State = LoadState.Finished Then
+                p?.Finish()
                 Return
             ElseIf State = LoadState.Canceled Then
                 Throw New OperationCanceledException("加载器执行已中断")
@@ -313,12 +314,11 @@ Public Module ModLoader
             '获取输入
             Try
                 Input = StartGetInput(Input)
-            Catch ex As Exception When ex.IsCanceled
-                '线程因获取输入期间加载器被重启而中断，此时输入无效，直接忽略，不应视为加载失败
-                Logger.Trace(ex, $"加载输入获取因取消而中断（{Name}）")
-                Return True
+            Catch ex As Exception When ex.IsCanceled '在获取输入时触发了取消
+                Logger.Trace(ex, $"获取加载输入时取消（{Name}）")
+                Return False
             Catch ex As Exception
-                Logger.Error(ex, $"加载输入获取失败（{Name}）", LogBehavior.Toast)
+                Logger.Error(ex, $"获取加载输入失败（{Name}）", LogBehavior.Toast)
                 [Error] = ex
                 SyncLock LockState
                     State = LoadState.Failed

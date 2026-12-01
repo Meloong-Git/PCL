@@ -14,8 +14,8 @@ Public Class PageDownloadInstall
 
     Public Overridable Sub LoaderInit() Handles Me.Initialized
         ControlInit()
-        If RestrictMcDownload Then
-            PageLoaderInit(LoadMinecraft, PanLoad, PanAllBack, Nothing, New LoaderTask(Of String, DlClientListResult)("关闭下载", Sub() Throw New Exception("为遵守相关法律法规，PCL 不再提供 MC 下载功能，非常抱歉 qwq……")), AddressOf LoadMinecraft_OnFinish)
+        If Not HasDeveloperKey Then
+            PageLoaderInit(LoadMinecraft, PanLoad, PanAllBack, Nothing, New LoaderTask(Of String, DlClientListResult)("关闭下载", Sub() Throw New Exception("PCL 不再提供 MC 下载功能，非常抱歉 qwq……")), AddressOf LoadMinecraft_OnFinish)
         Else
             PageLoaderInit(LoadMinecraft, PanLoad, PanAllBack, Nothing, DlClientListLoader, AddressOf LoadMinecraft_OnFinish)
         End If
@@ -932,12 +932,14 @@ Public Class PageDownloadInstall
             If FabricApiName Is Nothing OrElse MinecraftVersion Is Nothing Then Return False
             FabricApiName = FabricApiName.Lower
             Dim TargetName = MinecraftVersion.Replace("∞", "infinite").Replace("Combat Test 7c", "1.16_combat-3").Lower
+            If FabricApi.GameVersions?.Contains(TargetName) Then Return True
             If FabricApiName.StartsWithF("[" & TargetName & "]") Then Return True
-            If Not FabricApiName.Contains("/") OrElse Not FabricApiName.Contains("]") Then Return False
-            '直接的判断（例如 1.18.1/22w03a）
+            If Not FabricApiName.Contains("]") Then Return False
+            '直接的判断（例如 1.18.1/22w03a、26.1.x）
             For Each Part As String In FabricApiName.BeforeFirst("]").TrimStart("[").Split("/")
-                If Part = TargetName Then Return True
+                If TargetName.RegexCheck("^" & StringUtils.RegexEscape(Part).Replace("\.x", "(\.[0-9]+)?") & "$") Then Return True
             Next
+            If Not FabricApiName.Contains("/") Then Return False
             '将版本名分割语素（例如 1.16.4/5）
             Dim Lefts = FabricApiName.BeforeFirst("]").RegexSearch("[a-z/]+|[0-9/]+").ToList
             Dim Rights = TargetName.BeforeFirst("]").RegexSearch("[a-z/]+|[0-9/]+").ToList

@@ -184,10 +184,8 @@ Public Module ModMinecraft
             If ReferenceEquals(_McInstanceSelectedLast, value) Then Return
             _McInstanceSelected = value '由于有可能是 Nothing，导致无法初始化，才得这样弄一圈
             _McInstanceSelectedLast = value
-            If value IsNot Nothing AndAlso Not value.IsLoaded Then value.Load()
             '更新 MC 文件夹所选取的 Minecraft 版本
             Logger.Info($"当前选择的 Minecraft 版本：{If(value?.PathVersion, "无")}")
-            RunInUi(AddressOf FrmLaunchRight.RefreshReplaceArguments)
             WriteIni(McFolderSelected & "PCL.ini", "Version", If(value?.Name, ""))
             If value Is Nothing Then Return
             '重置缓存的下载文件夹
@@ -705,13 +703,25 @@ ExitDataLoad:
                 End If
                 If State <> McInstanceState.Error AndAlso Version.Reliable Then
                     WriteIni(PathVersion & "PCL\Setup.ini", "ReleaseTime", ReleaseTime.ToString("yyyy'-'MM'-'dd HH':'mm"))
-                    WriteIni(PathVersion & "PCL\Setup.ini", "VersionFabric", If(Version.ModLoaders.HasFlagF(ModLoaders.Fabric), Version.ModLoaderVersions(ModLoaders.Fabric), Nothing))
-                    WriteIni(PathVersion & "PCL\Setup.ini", "VersionOptiFine", If(Version.OptiFineAsMod, Nothing, Version.OptiFine))
-                    WriteIni(PathVersion & "PCL\Setup.ini", "VersionLiteLoader", Version.ModLoaders.HasFlagF(ModLoaders.LiteLoader))
-                    WriteIni(PathVersion & "PCL\Setup.ini", "VersionForge", If(Version.ModLoaders.HasFlagF(ModLoaders.Forge), Version.ModLoaderVersions(ModLoaders.Forge), Nothing))
-                    WriteIni(PathVersion & "PCL\Setup.ini", "VersionNeoForge", If(Version.ModLoaders.HasFlagF(ModLoaders.NeoForge), Version.ModLoaderVersions(ModLoaders.NeoForge), Nothing))
-                    WriteIni(PathVersion & "PCL\Setup.ini", "VersionVanillaName", Version.VanillaName)
-                    WriteIni(PathVersion & "PCL\Setup.ini", "VersionVanilla", Version.Vanilla.ToString)
+                    'Version 里有，但配置里没有 manifest 时，从版本 JSON 初始化一个（例如从其他启动器导入的版本）
+                    Try
+                        If Configs.McInstallManifest.Get(Config) Is Nothing Then
+                            Dim VersionInfo As New McVersion(Name, JsonObject, JsonVersion)
+                            '无法确定时不创建 manifest
+                            If Not VersionInfo.Reliable OrElse String.IsNullOrWhiteSpace(VersionInfo.VanillaName) OrElse VersionInfo.VanillaName = "Unknown" OrElse VersionInfo.VanillaName = "Old" Then Exit Try
+                            If VersionInfo.ModLoaderVersions.Values.Any(Function(Value) String.IsNullOrWhiteSpace(Value) OrElse Value = "未知版本") Then Exit Try
+                            If VersionInfo.OptiFine IsNot Nothing AndAlso (VersionInfo.OptiFine = "" OrElse VersionInfo.OptiFine = "未知版本") Then Exit Try
+                            '整理和保存 manifest
+                            Dim OptiFine As JObject = Nothing
+                            If VersionInfo.OptiFine IsNot Nothing Then OptiFine = New JObject From {{"InstanceName", $"{VersionInfo.VanillaName}-OptiFine_HD_U_{VersionInfo.OptiFine}"}} '根据版本号补全 InstanceName
+                            Dim Components As New McComponents(VersionInfo.VanillaName, New Dictionary(Of ModLoaders, String)(VersionInfo.ModLoaderVersions), OptiFine)
+                            Configs.McInstallManifest.Set(New McInstallManifest(Versions.McInstallManifestVersion, Components, Date.UtcNow, {}), Config)
+                            Config.Save()
+                        End If
+                    Catch ex As Exception
+                        Logger.Warn(ex, $"创建 manifest 失败（{Name}）")
+                        Configs.McInstallManifest.Set(Nothing, Config)
+                    End Try
                 End If
             Catch ex As Exception
                 Info = ex.GetDisplay(False)
@@ -1146,9 +1156,8 @@ OnLoaded:
                     Logger.Info($"跳过空文件夹：{VersionFolderInfo.FullName}")
                     Continue For
                 End If
-            Catch ex As DirectoryNotFoundException
-                '#9499
-                Logger.Info($"跳过已被移除的实例文件夹：{VersionFolderInfo.FullName}")
+            Catch ex As DirectoryNotFoundException '#9499
+                Logger.Info($"跳过已被删除的文件夹：{VersionFolderInfo.FullName}")
                 Continue For
             End Try
             If (VersionFolderInfo.Name = "cache" OrElse VersionFolderInfo.Name = "BLClient" OrElse VersionFolderInfo.Name = "PCL") AndAlso
@@ -2110,7 +2119,7 @@ OnLoaded:
             Dim Time As Date = Version("releaseTime")
             Dim MsgBoxText As String = $"新版本：{VersionName}{vbCrLf}" &
                 If((Date.Now - Time).TotalDays > 1, "更新时间：" & Time.ToString, "更新于：" & StringUtils.FormatTimeSpan(Time - Date.Now, False))
-            Dim MsgResult = MyMsgBox(MsgBoxText, "Minecraft 更新提示", "确定", If(RestrictMcDownload, "", "下载"), If((Date.Now - Time).TotalHours > 3, "更新日志", ""),
+            Dim MsgResult = MyMsgBox(MsgBoxText, "Minecraft 更新提示", "确定", "下载", If((Date.Now - Time).TotalHours > 3, "更新日志", ""),
                 Button3Action:=Sub() McUpdateLogShow(Version))
             '弹窗结果
             If MsgResult = 2 Then

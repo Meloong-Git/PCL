@@ -849,9 +849,9 @@ NextFile:
         'Minecraft
         Text = Text.Replace("{java}", Replacer(McLaunchJavaSelected?.Folder))
         Text = Text.Replace("{minecraft}", Replacer(McFolderSelected))
-        If McInstanceSelected?.IsLoaded Then
+        If McInstanceSelected IsNot Nothing Then
             Text = Text.Replace("{version_path}", Replacer(McInstanceSelected.PathVersion)) : Text = Text.Replace("{verpath}", Replacer(McInstanceSelected.PathVersion))
-            Text = Text.Replace("{version_indie}", Replacer(McInstanceSelected.PathIndie)) : Text = Text.Replace("{verindie}", Replacer(McInstanceSelected.PathIndie))
+            Text = Text.Replace("{version_indie}", Function() Replacer(McInstanceSelected.PathIndie)) : Text = Text.Replace("{verindie}", Function() Replacer(McInstanceSelected.PathIndie))
             Text = Text.Replace("{name}", Replacer(McInstanceSelected.Name))
             If {"unknown", "old", "pending"}.Contains(McInstanceSelected.Version.VanillaName.Lower) Then
                 Text = Text.Replace("{version}", Replacer(McInstanceSelected.Name))

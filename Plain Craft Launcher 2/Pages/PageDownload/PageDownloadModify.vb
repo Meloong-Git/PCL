@@ -72,6 +72,7 @@ Public Class PageDownloadModify
             '有清单：从清单读取
             Components = Manifest.Components
             If Components Is Nothing Then Throw New Exception("安装清单缺少组件信息，无法还原已安装组件。")
+            OptiFineVersion = Components.OptiFineVersion
             IsVanillaVersionReliable = True
         Else
             '无清单：通过版本 JSON 获取
@@ -123,7 +124,7 @@ Public Class PageDownloadModify
         If VanillaData Is Nothing Then Throw New Exception($"Minecraft 列表中没有已安装的 {MinecraftVersion}")
         VanillaData("id") = MinecraftVersion
         'OptiFine
-        If Manifest IsNot Nothing Then
+        If Not String.IsNullOrEmpty(Components.OptiFineEntry?.Value(Of String)("FileName")) Then
             SelectedOptiFine = Components.OptiFineEntry?.ToObject(Of DlOptiFineListEntry)()
             If SelectedOptiFine IsNot Nothing AndAlso Not DlOptiFineListLoader.Output.Value.Any(Function(v) v.FileName = SelectedOptiFine.FileName) Then
                 '如果 OptiFine 是 pre 版，可能只在 BMCLAPI 下有，官方源删了。如果是这种缺失数据的情况，换用 BMCLAPI 源作为输出
@@ -275,7 +276,7 @@ Public Class PageDownloadModify
                     If(SelectedOptiFine Is Nothing, Nothing, JObject.FromObject(SelectedOptiFine)),
                     If(SelectedFabricApi?.Version, If(SelectedFabricApi?.Id, SelectedFabricApi?.Display)),
                     If(SelectedOptiFabric?.Version, If(SelectedOptiFabric?.Id, SelectedOptiFabric?.Display)))
-            If Manifest Is Nothing OrElse Not Components.IsEquivalentTo(Manifest.Components) OrElse Not ManagedFiles.SequenceEqual(Manifest.ManagedFiles) Then
+            If Manifest Is Nothing OrElse Not Components.IsEquivalentTo(Manifest.Components) OrElse Not JToken.DeepEquals(Components.OptiFineEntry, Manifest.Components.OptiFineEntry) OrElse Not ManagedFiles.SequenceEqual(Manifest.ManagedFiles) Then
                 Configs.McInstallManifest.Set(New McInstallManifest(Versions.McInstallManifestVersion, Components, Date.UtcNow, ManagedFiles), Task.Input.Config)
                 Task.Input.Config.Save()
                 Logger.Info($"已为 {Task.Input.Name} 更新安装清单")
@@ -312,7 +313,7 @@ Public Class PageDownloadModify
         TextSelectName.ValidateRules = New ObjectModel.Collection(Of Validate) From {
             New ValidateFolderName(McFolderSelected & "versions", IgnoreList:=New List(Of String) From {OriginalName})}
         '修改页 UI
-        CardMinecraft.Visibility = If(RestrictMcDownload, Visibility.Collapsed, Visibility.Visible)
+        CardMinecraft.Visibility = If(Not HasDeveloperKey, Visibility.Collapsed, Visibility.Visible)
         BtnBack.Visibility = Visibility.Collapsed
         ImgLogo.Margin = New Thickness(15, 15, 0, 0)
         TextSelectName.Margin = New Thickness(56, 16, 16, 0)
