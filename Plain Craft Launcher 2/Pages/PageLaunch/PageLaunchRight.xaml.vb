@@ -89,7 +89,7 @@ Public Class PageLaunchRight
                         Url = "https://files.mcimirror.top/PCL"
                     Case 11
                         Logger.Info("主页预设：杂志主页")
-                        Url = "https://gh-proxy.com/https://github.com/Neclyon/Magazine-Homepage-PCL/raw/main/output/Custom.xaml"
+                        Url = "https://magazine.neclyon.dev"
                     Case 12
                         Logger.Info("主页预设：PCL GitHub 仪表盘")
                         Url = "https://ddf.pcl-community.top/Custom.xaml"
@@ -116,7 +116,7 @@ Public Class PageLaunchRight
                         Url = "https://cloudmusic.p.kaphia.top"
                     Case 20
                         Logger.Info("主页预设：模组推荐")
-                        Url = "https://g-fish.dpdns.org/download/ModPage.xaml"
+                        Url = "https://pcl.xn--9iq209asnop94b.top/download/ModPage.xaml"
                     Case 21
                         Logger.Info("主页预设：每日游戏推荐")
                         Url = "https://pcl.xn--9iq209asnop94b.top/download/GamePage.xaml"
@@ -214,6 +214,12 @@ Public Class PageLaunchRight
         Else
             FrmMain.PageChange(FormMain.PageType.Launch)
         End If
+    End Sub
+
+    Public Sub RefreshReplaceArguments()
+        If FrmMain.PageCurrent.Page <> FormMain.PageType.Launch Then Return
+        LoadedContentHash = Nothing
+        Refresh()
     End Sub
 
     ''' <summary>
