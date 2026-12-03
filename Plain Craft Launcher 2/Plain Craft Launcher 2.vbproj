@@ -913,6 +913,9 @@
     <None Include="Resources\lwjgl-unsafe-agent.jar" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Resources\lwjgl-native-overrides.json" LogicalName="Resources\lwjgl-native-overrides.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\MeloongCore\Shared\MeloongCore.csproj">
       <Project>{d22bbf3c-2177-0208-4e29-8466aa41ac6f}</Project>
       <Name>MeloongCore</Name>

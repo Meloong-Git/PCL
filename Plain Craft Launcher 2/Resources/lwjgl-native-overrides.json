@@ -1,0 +1,12 @@
+{
+  "replacements": {
+    "org.lwjgl:lwjgl-freetype:3.4.3": { "name": "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0", "sha1": "134bc57b83e78a7f954a0f078093e319739d42ea", "size": 469281 },
+    "org.lwjgl:lwjgl-freetype:3.4.3:natives-windows": { "name": "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0:natives-windows", "sha1": "f85d0f5acaa594f9e93d657f8feff85d6a427b6a", "size": 1190826 },
+    "org.lwjgl:lwjgl-freetype:3.4.3:natives-windows-arm64": { "name": "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0:natives-windows-arm64", "sha1": "5f475c76490bb368f235017985d8d9dc6b5b5121", "size": 1043884 },
+
+    "org.lwjgl:lwjgl-freetype:3.4.1": { "name": "org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3", "sha1": "adc701da456af7e4efd08385e55428ce986739e8", "size": 465189 },
+    "org.lwjgl:lwjgl-freetype:3.4.1:natives-windows": { "name": "org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3:natives-windows", "sha1": "c9d78fd1df6e7ff7eff4db0126786755a6a19cd9", "size": 1190827 },
+    "org.lwjgl:lwjgl-freetype:3.4.1:natives-windows-arm64": { "name": "org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3:natives-windows-arm64", "sha1": "c97ff519f79011208e5fb8be9bed7743d3b6da51", "size": 1043882 },
+    "org.lwjgl:lwjgl-freetype:3.4.1:natives-windows-x86": { "name": "org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3:natives-windows-x86", "sha1": "cae34fec6b4622218af1e3b14af90fef58df3013", "size": 1000778 }
+  }
+}

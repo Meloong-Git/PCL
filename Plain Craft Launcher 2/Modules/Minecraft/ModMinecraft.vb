@@ -1610,7 +1610,7 @@ OnLoaded:
 
         '获取当前支持库列表
         Logger.Info($"获取支持库列表：{Instance.Name}")
-        Dim Result = McLibListGetWithJson(Instance.JsonObject)
+        Dim Result = McLibListGetWithJson(Instance.JsonObject, False, Nothing, ShouldIgnoreFileCheck(Instance))
 
         '需要添加原版 Jar
         If IncludeMainJar Then
@@ -1658,7 +1658,7 @@ OnLoaded:
     ''' <summary>
     ''' 获取 Minecraft 某一版本忽视继承的支持库列表，即结果中没有继承项。
     ''' </summary>
-    Public Function McLibListGetWithJson(JsonObject As JObject, Optional KeepSameNameDifferentVersionResult As Boolean = False, Optional CustomMcFolder As String = Nothing) As List(Of McLibEntry)
+    Public Function McLibListGetWithJson(JsonObject As JObject, Optional KeepSameNameDifferentVersionResult As Boolean = False, Optional CustomMcFolder As String = Nothing, Optional IgnoreFileCheck As Boolean = False) As List(Of McLibEntry)
         CustomMcFolder = If(CustomMcFolder, McFolderSelected)
 
         '转换为 LibToken
@@ -1765,8 +1765,143 @@ OnLoaded:
                 ResultArray.Add(Key, BasicArray(i))
             End If
         Next
-        Return ResultArray.Values.ToList
+        Return ApplyMcLibNativeOverrides(ResultArray.Values.ToList, JsonObject, CustomMcFolder, IgnoreFileCheck)
     End Function
+
+#Region "缓解Minecraft2Shell漏洞"
+
+    Private ReadOnly LwjglNativeOverrides As New Lazy(Of Dictionary(Of String, JObject))(Function() LoadLwjglNativeOverrides())
+
+    Private Function ApplyMcLibNativeOverrides(Libs As List(Of McLibEntry), JsonObject As JObject, CustomMcFolder As String, IgnoreFileCheck As Boolean) As List(Of McLibEntry)
+        Try
+            Dim Versions = GetVulnerableLwjglVersions(JsonObject)
+            If Versions.Count = 0 Then Return Libs
+            Dim Result As New List(Of McLibEntry)
+            For Each Token As McLibEntry In Libs
+                Dim Replacement = ResolveMcLibNativeOverride(Token, Versions, Libs, CustomMcFolder, IgnoreFileCheck)
+                If Replacement IsNot Nothing Then Result.Add(Replacement)
+            Next
+            Return Result
+        Catch ex As Exception
+            Logger.Warn(ex, "处理支持库漏洞缓解时出错")
+            Return Libs
+        End Try
+    End Function
+
+    Private Function GetVulnerableLwjglVersions(JsonObject As JObject) As List(Of String)
+        Dim Libraries = TryCast(JsonObject("libraries"), JArray)
+        Dim Result As New List(Of String)
+        If Libraries Is Nothing Then Return Result
+        For Each Library As JObject In Libraries.Children
+            Dim Name As String = CStr(Library("name"))
+            If Name.StartsWithF("org.lwjgl:lwjgl-freetype:", True) Then
+                AddLwjglVersion(Result, Name.Split(":")(2))
+            ElseIf Name.StartsWithF("org.lwjgl:lwjgl-bom:", True) Then
+                '3.4.1 的版本号由 Rules 按平台指定
+                If Library("version") IsNot Nothing Then
+                    AddLwjglVersion(Result, Library("version").ToString)
+                ElseIf TypeOf Library("rules") Is JArray Then
+                    For Each Rule As JToken In CType(Library("rules"), JArray)
+                        If CStr(Rule("action")) = "allow" AndAlso McJsonRuleCheck(New JArray(Rule)) Then AddLwjglVersion(Result, Rule("version")?.ToString)
+                    Next
+                End If
+            End If
+        Next
+        If Result.Count = 0 AndAlso Libraries.Children.OfType(Of JObject).Any(Function(l) CStr(l("name")).ContainsIgnoreCase("org.lwjgl:lwjgl-post-3.4.3")) Then Result.Add("3.4.3")
+        Return Result
+    End Function
+
+    Private Sub AddLwjglVersion(Result As List(Of String), Version As String)
+        If Version IsNot Nothing AndAlso Not Result.Contains(Version) AndAlso LwjglNativeOverrides.Value.ContainsKey($"org.lwjgl:lwjgl-freetype:{Version}") Then Result.Add(Version)
+    End Sub
+
+    Private Function ResolveMcLibNativeOverride(Token As McLibEntry, Versions As List(Of String), Libs As List(Of McLibEntry), CustomMcFolder As String, IgnoreFileCheck As Boolean) As McLibEntry
+        Dim Prefix As String = Nothing
+        For Each Version As String In Versions
+            If Token.OriginalName = $"org.lwjgl:lwjgl-freetype:{Version}" OrElse Token.OriginalName.StartsWithF($"org.lwjgl:lwjgl-freetype:{Version}:", True) Then
+                Prefix = $"org.lwjgl:lwjgl-freetype:{Version}"
+                Exit For
+            End If
+        Next
+        If Prefix Is Nothing Then Return Token
+
+        Dim Entry As JObject = Nothing, Suffix As String = Nothing
+        Dim Candidates As New List(Of String) From {Token.OriginalName}
+        For Each Classifier As String In GetLwjglNativeClassifiers(Token.LocalPath, Prefix)
+            Candidates.Add($"{Prefix}:{Classifier}")
+        Next
+        For Each Candidate As String In Candidates
+            If LwjglNativeOverrides.Value.TryGetValue(Candidate, Entry) Then
+                Suffix = If(Candidate = Token.OriginalName, "", Candidate.Substring(Prefix.Length + 1))
+                Exit For
+            End If
+        Next
+        If Suffix Is Nothing Then Return Token
+
+        Dim TargetPath As String = McLibGet(CStr(Entry("name")), CustomMcFolder:=CustomMcFolder)
+        Dim TargetSize As Long = Val(Entry("size")?.ToString)
+        Dim TargetSHA1 As String = Entry("sha1")?.ToString
+        If Libs.Any(Function(l) Not l Is Token AndAlso PathUtils.IsSame(l.LocalPath, TargetPath)) Then Return Nothing
+
+        '沿用本地已有的同位数、同校验修复文件
+        Dim FoundExisting As Boolean = False
+        Dim SourceFolder = PathUtils.RemoveLastPart(Token.LocalPath)
+        If SourceFolder IsNot Nothing AndAlso DirectoryUtils.Exists(SourceFolder) Then
+            Dim NativeSuffix As String = "-" & PathUtils.GetLastPart(SourceFolder)
+            For Each File As String In DirectoryUtils.EnumerateFiles(SourceFolder, False, "*.jar")
+                Dim FileName As String = Path.GetFileName(File)
+                If Not FileName.Contains(NativeSuffix) OrElse Not FileName.EndsWithF($"{If(Suffix = "", "", "-" & Suffix)}.jar") Then Continue For
+                If FileUtils.GetInfo(File).Length <> TargetSize Then Continue For
+                If CryptographyUtils.ComputeFileHash(File, CryptographyUtils.HashMethod.Sha1) <> TargetSHA1 Then Continue For
+                If Libs.Any(Function(l) PathUtils.IsSame(l.LocalPath, File)) Then Exit For
+                TargetPath = File
+                FoundExisting = True
+                Exit For
+            Next
+        End If
+        '关闭文件校验时不新增下载
+        If IgnoreFileCheck AndAlso Not FoundExisting Then Return Token
+
+        Logger.Info($"将存在漏洞的支持库 {Token.OriginalName} 替换为 {Entry("name")}")
+        Return New McLibEntry With {
+            .OriginalName = CStr(Entry("name")),
+            .LocalPath = TargetPath,
+            .Url = "https://libraries.minecraft.net/" & TargetPath.Replace(CustomMcFolder & "libraries\", "").Replace("\", "/"),
+            .Size = TargetSize,
+            .SHA1 = TargetSHA1,
+            .IsNatives = Token.IsNatives
+        }
+    End Function
+
+    Private Function GetLwjglNativeClassifiers(LocalPath As String, Prefix As String) As List(Of String)
+        Dim Result As New List(Of String)
+        Dim FileName As String = PathUtils.GetLastPart(LocalPath)
+        Dim FolderVersion As String = PathUtils.GetLastPart(PathUtils.RemoveLastPart(LocalPath))
+        If FileName Is Nothing OrElse FolderVersion Is Nothing Then Return Result
+        Dim NativeBase As String = If(FileName.EndsWithF(".jar", True), FileName.Substring(0, FileName.Length - 4), FileName)
+        Dim FilePrefix As String = Prefix.Split(":")(1) & "-" & FolderVersion & "-"
+        If NativeBase.StartsWithF(FilePrefix, True) Then NativeBase = NativeBase.Substring(FilePrefix.Length)
+        '裸 jar（无 classifier）没有对应的 Natives 形式，不能再兜底到 natives-*
+        If NativeBase = "" Then Return Result
+        If Not NativeBase.Contains("${arch}") Then Result.Add(NativeBase.Replace("${arch}", If(Environment.Is64BitOperatingSystem, "64", "32")))
+        Result.AddRange({"natives-windows-x86", "natives-windows-arm64", "natives-windows"})
+        Return Result.Distinct.ToList
+    End Function
+
+    Private Function LoadLwjglNativeOverrides() As Dictionary(Of String, JObject)
+        Dim Result As New Dictionary(Of String, JObject)(StringComparer.Ordinal)
+        Try
+            Dim Replacements = CType(FileUtils.ReadAsJson(Of JObject)("Resources\lwjgl-native-overrides.json", type:=GetType(ModMinecraft))("replacements"), JObject)
+            For Each Item As JProperty In Replacements.Children
+                If TypeOf Item.Value Is JObject Then Result(Item.Name) = DirectCast(Item.Value, JObject)
+            Next
+        Catch ex As Exception
+            Logger.Warn(ex, "读取支持库漏洞缓解列表失败")
+        End Try
+        Return Result
+    End Function
+
+#End Region
 
     ''' <summary>
     ''' 获取版本所需支持库文件的 NetFile。
