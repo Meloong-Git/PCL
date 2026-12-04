@@ -71,12 +71,40 @@ Public Class PageInstanceMod
     ''' </summary>
     Public ModItems As New ConcurrentDictionary(Of String, MyLocalModItem)
     ''' <summary>
+    ''' 当前版本的 Mod 分类元数据。
+    ''' </summary>
+    Private ModStore As ModCategoryStore
+    ''' <summary>
+    ''' 已折叠的分组，刷新列表后仍然保留。
+    ''' </summary>
+    Private ReadOnly CollapsedGroups As New HashSet(Of String)
+    ''' <summary>
+    ''' 当前筛选结果中的 Mod 键，包含被折叠分组里的项。
+    ''' </summary>
+    Private ReadOnly VisibleModKeys As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+    ''' <summary>
+    ''' 获取当前版本的元数据，版本变化时重新读取。
+    ''' </summary>
+    Private Function EnsureModStore() As ModCategoryStore
+        Dim Instance = PageInstanceLeft.Instance
+        If Instance Is Nothing Then Return Nothing
+        If ModStore Is Nothing OrElse ModStore.InstanceName <> Instance.Name Then
+            ModStore = ModCategoryStore.Load(Instance)
+            CollapsedGroups.Clear()
+        End If
+        Return ModStore
+    End Function
+    ''' <summary>
     ''' 将加载器结果的 Mod 列表加载为 UI。
     ''' </summary>
     Private Sub LoadUIFromLoaderOutput()
         Try
-            '判断应该显示哪一个页面
-            If LocalResourceLoader.Output.Any() Then
+            Dim Store = EnsureModStore()
+            If Store IsNot Nothing Then Store.Sync(LocalResourceLoader.Output)
+            Dim Tombstones = If(Store?.GetTombstones(), New List(Of ModCategoryStore.ModTombstone))
+
+            '判断应该显示哪一个页面（只剩墓碑时仍然要显示列表）
+            If LocalResourceLoader.Output.Any() OrElse Tombstones.Any() Then
                 PanBack.Visibility = Visibility.Visible
                 PanEmpty.Visibility = Visibility.Collapsed
             Else
@@ -132,23 +160,110 @@ Public Class PageInstanceMod
     Public Sub RefreshUI()
         If PanList Is Nothing Then Return
         Dim ShowingMods = If(IsSearching, SearchResult, If(LocalResourceLoader.Output, New List(Of LocalResourceFile))).Where(Function(m) CanPassFilter(m)).ToList
+        VisibleModKeys.Clear()
+        For Each TargetMod As LocalResourceFile In ShowingMods
+            VisibleModKeys.Add(TargetMod.EnabledName)
+        Next
+        Dim Store = EnsureModStore()
+        Dim Tombstones = If(Store?.GetTombstones(), New List(Of ModCategoryStore.ModTombstone))
+        '墓碑只在“全部”或搜索时显示；其他筛选条件只针对现存文件。
+        If IsSearching Then
+            Dim Query As String = SearchBox.Text.Trim()
+            Tombstones = Tombstones.Where(Function(t) t.FileName.IndexOf(Query, StringComparison.OrdinalIgnoreCase) >= 0).ToList()
+        ElseIf Filter <> FilterType.All Then
+            Tombstones.Clear()
+        End If
+
         '重新列出列表
         AniControlEnabled += 1
-        If ShowingMods.Any() Then
+        PanList.Children.Clear()
+        If ShowingMods.Any() OrElse Tombstones.Any() Then
             PanList.Visibility = Visibility.Visible
-            PanList.Children.Clear()
-            For Each TargetMod In ShowingMods
-                Dim Item As MyLocalModItem = Nothing
-                If Not ModItems.TryGetValue(TargetMod.EnabledName, Item) Then Continue For
-                Item.Checked = SelectedMods.Contains(TargetMod.EnabledName) '更新选中状态
-                PanList.Children.Add(Item)
-            Next
+            AddModGroup("pack", "原版", ShowingMods.Where(Function(m) IsOriginGroup(Store, m, ModCategoryStore.OriginPack)))
+            AddModGroup("user", "新增", ShowingMods.Where(Function(m) IsOriginGroup(Store, m, ModCategoryStore.OriginUser)))
+            AddModGroup("other", "未分类", ShowingMods.Where(Function(m) Not IsOriginGroup(Store, m, ModCategoryStore.OriginPack) AndAlso Not IsOriginGroup(Store, m, ModCategoryStore.OriginUser)))
+            AddTombstoneGroup(Tombstones)
         Else
             PanList.Visibility = Visibility.Collapsed
         End If
         AniControlEnabled -= 1
         SelectedMods = SelectedMods.Where(Function(m) ShowingMods.Any(Function(s) s.EnabledName = m)).ToList '取消选中已经不显示的 Mod
         RefreshBars()
+    End Sub
+
+    ''' <summary>
+    ''' 判断 Mod 是否属于指定来源分组。没有元数据的 Mod 归入“未分类”。
+    ''' </summary>
+    Private Function IsOriginGroup(Store As ModCategoryStore, ModEntry As LocalResourceFile, Origin As String) As Boolean
+        Return Store IsNot Nothing AndAlso Store.GetOrigin(ModEntry.EnabledName) = Origin
+    End Function
+
+    ''' <summary>
+    ''' 添加一个可折叠的 Mod 分组。
+    ''' </summary>
+    Private Sub AddModGroup(GroupKey As String, GroupTitle As String, GroupMods As IEnumerable(Of LocalResourceFile))
+        Dim Items = GroupMods.ToList()
+        If Not Items.Any() Then Return
+        Dim Header As New MyModCategoryHeader With {
+            .GroupKey = GroupKey,
+            .Title = GroupTitle,
+            .Count = Items.Count,
+            .Collapsed = CollapsedGroups.Contains(GroupKey)
+        }
+        AddHandler Header.Toggled, AddressOf ModCategoryHeader_Toggled
+        PanList.Children.Add(Header)
+        If Header.Collapsed Then Return
+        For Each TargetMod As LocalResourceFile In Items
+            Dim Item As MyLocalModItem = Nothing
+            If Not ModItems.TryGetValue(TargetMod.EnabledName, Item) Then Continue For
+            Item.Checked = SelectedMods.Contains(TargetMod.EnabledName) '更新选中状态
+            PanList.Children.Add(Item)
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' 添加墓碑分组。
+    ''' </summary>
+    Private Sub AddTombstoneGroup(Tombstones As List(Of ModCategoryStore.ModTombstone))
+        If Not Tombstones.Any() Then Return
+        Dim Header As New MyModCategoryHeader With {
+            .GroupKey = "tombstone",
+            .Title = "已删除",
+            .Count = Tombstones.Count,
+            .Collapsed = CollapsedGroups.Contains("tombstone")
+        }
+        AddHandler Header.Toggled, AddressOf ModCategoryHeader_Toggled
+        PanList.Children.Add(Header)
+        If Header.Collapsed Then Return
+        For Each Tombstone As ModCategoryStore.ModTombstone In Tombstones
+            Dim Item As New MyModTombstoneItem With {.FileName = Tombstone.FileName, .DeletedAt = Tombstone.DeletedAt}
+            AddHandler Item.RemoveRequested, AddressOf TombstoneRemoveRequested
+            PanList.Children.Add(Item)
+        Next
+    End Sub
+
+    Private Sub ModCategoryHeader_Toggled(sender As MyModCategoryHeader, e As EventArgs)
+        If sender.Collapsed Then
+            CollapsedGroups.Add(sender.GroupKey)
+        Else
+            CollapsedGroups.Remove(sender.GroupKey)
+        End If
+        RefreshUI()
+    End Sub
+
+    ''' <summary>
+    ''' 彻底删除一条墓碑记录（需要二次确认）。
+    ''' </summary>
+    Private Sub TombstoneRemoveRequested(sender As MyModTombstoneItem, e As EventArgs)
+        If ModStore Is Nothing Then Return
+        If MyMsgBox($"确定要彻底删除 {sender.FileName} 的删除记录吗？{vbCrLf}{vbCrLf}该操作无法撤销，但不会影响 mods 文件夹中的任何文件。",
+                    "彻底删除记录", "彻底删除", "取消", IsWarn:=True) <> 1 Then Return
+        If ModStore.RemoveTombstone(sender.FileName) Then
+            Hint($"已彻底删除 {sender.FileName} 的记录", HintType.Green)
+            RefreshUI()
+        Else
+            Hint("删除记录失败，请查看日志", HintType.Red)
+        End If
     End Sub
 
     ''' <summary>
@@ -268,7 +383,7 @@ Public Class PageInstanceMod
     ''' 全选。
     ''' </summary>
     Private Sub BtnManageSelectAll_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnManageSelectAll.Click
-        ChangeAllSelected(SelectedMods.Count < PanList.Children.Count)
+        ChangeAllSelected(VisibleModKeys.Count > 0 AndAlso SelectedMods.Count < VisibleModKeys.Count)
     End Sub
 
     ''' <summary>
@@ -365,8 +480,8 @@ Install:
         AniControlEnabled += 1
         SelectedMods.Clear()
         For Each Item As MyLocalModItem In ModItems.Values
-            '#4992，Mod 从过滤器看可能不应在列表中，但因为刚切换状态所以依然保留在列表中，所以应该从列表 UI 判断，而非从过滤器判断
-            Dim ShouldSelected As Boolean = Value AndAlso PanList.Children.Contains(Item)
+            '使用当前筛选结果判断，而不是 PanList：折叠的分组不会把条目加入 PanList。
+            Dim ShouldSelected As Boolean = Value AndAlso VisibleModKeys.Contains(Item.Entry.EnabledName)
             Item.Checked = ShouldSelected
             If ShouldSelected Then SelectedMods.Add(Item.Entry.EnabledName)
         Next
@@ -667,8 +782,10 @@ Install:
         Try
             Dim IsSuccessful As Boolean = True
             Dim IsShiftPressed As Boolean = My.Computer.Keyboard.ShiftKeyDown
+            Dim DeleteTargets = ModsToDelete.ToList()
+            Dim FailedKeys As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             '确认需要删除的文件
-            Dim ModList = ModsToDelete.SelectMany(
+            Dim ModList = DeleteTargets.SelectMany(
             Function(Target As LocalResourceFile)
                 If Target.IsEnabled Then
                     Return {Target.File.FullName, Target.File.FullName & If(FileUtils.Exists(Target.File.FullName & ".old"), ".old", ".disabled")}
@@ -688,6 +805,7 @@ Install:
                 Catch ex As Exception
                     Logger.Error(ex, $"删除 Mod 失败（{ModEntity.File.FullName}）", LogBehavior.Alert)
                     IsSuccessful = False
+                    FailedKeys.Add(ModEntity.EnabledName)
                 End Try
                 '取消选中
                 SelectedMods.Remove(ModEntity.EnabledName)
@@ -698,14 +816,24 @@ Install:
                 Dim IndexOfUi As Integer = PanList.Children.IndexOf(PanList.Children.OfType(Of MyLocalModItem).FirstOrDefault(Function(i) i.Entry.Equals(ModEntity)))
                 If IndexOfUi >= 0 Then PanList.Children.RemoveAt(IndexOfUi)
             Next
+            '删除成功的整合包 Mod 保留墓碑；用户自己添加的 Mod 不产生墓碑。
+            If ModStore IsNot Nothing Then
+                Dim HasNewTombstone As Boolean = False
+                For Each Target As LocalResourceFile In DeleteTargets
+                    If Not FailedKeys.Contains(Target.EnabledName) AndAlso ModStore.MarkDeleted(Target.EnabledName, False) Then
+                        HasNewTombstone = True
+                    End If
+                Next
+                If HasNewTombstone Then ModStore.Save()
+            End If
             RefreshBars()
             If Not IsSuccessful Then
                 Hint("由于文件被占用，Mod 删除失败，请尝试关闭正在运行的游戏后再试！", HintType.Red)
                 ReloadModList(True)
-            ElseIf PanList.Children.Count = 0 Then
+            ElseIf LocalResourceLoader.Output.Count = 0 Then
                 ReloadModList(True) '删除了全部文件
             Else
-                RefreshBars()
+                RefreshUI() '刷新分组计数，并显示刚生成的墓碑
             End If
             '显示结果提示
             If Not IsSuccessful Then Return
