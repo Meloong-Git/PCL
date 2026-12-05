@@ -14,6 +14,7 @@ Public Class FormMain
             If LastVersion < 417 Then 'Release 2.99.1.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "优化：重做 PCL 的更新流程，以减少流量消耗、提高安全性"))
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(2, "优化：增加签名校验、警告弹窗等，以提高安全性"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "修复：多个安全性优化与修复"))
                 FeatureCount += 16
                 BugCount += 10
             End If
@@ -115,6 +116,7 @@ Public Class FormMain
             If LastVersion < 418 Then 'Snapshot 2.99.1.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "优化：重做 PCL 的更新流程，以减少流量消耗、提高安全性"))
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(2, "优化：增加签名校验、警告弹窗等，以提高安全性"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "修复：多个安全性优化与修复"))
                 FeatureCount += 16
                 BugCount += 10
             End If

@@ -1513,6 +1513,18 @@ OnLoaded:
 
 #Region "支持库文件（Library）"
 
+    '修复 Minecraft2Shell 漏洞用的 Mojang 发布的 FreeType 修复文件
+    Private ReadOnly McFreeTypePatches As New Dictionary(Of String, McLibEntry) From {
+        {"org.lwjgl:lwjgl-freetype:3.4.1", New McLibEntry With {
+            .OriginalName = "org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3", .Size = 465189, .SHA1 = "adc701da456af7e4efd08385e55428ce986739e8"}},
+        {"org.lwjgl:lwjgl-freetype:3.4.1:natives-windows", New McLibEntry With {
+            .OriginalName = "org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3:natives-windows", .Size = 1190827, .SHA1 = "c9d78fd1df6e7ff7eff4db0126786755a6a19cd9"}},
+        {"org.lwjgl:lwjgl-freetype:3.4.3", New McLibEntry With {
+            .OriginalName = "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0", .Size = 469281, .SHA1 = "134bc57b83e78a7f954a0f078093e319739d42ea"}},
+        {"org.lwjgl:lwjgl-freetype:3.4.3:natives-windows", New McLibEntry With {
+            .OriginalName = "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0:natives-windows", .Size = 1190826, .SHA1 = "f85d0f5acaa594f9e93d657f8feff85d6a427b6a"}}
+    }
+
     Public Class McLibEntry
         ''' <summary>
         ''' 文件的完整本地路径。
@@ -1774,6 +1786,17 @@ OnLoaded:
                 ResultArray.Add(Key, BasicArray(i))
             End If
         Next
+
+        '替换受影响的 FreeType 文件
+        For Each Entry In ResultArray.Values
+            Dim Patch As McLibEntry = Nothing
+            If Entry.IsNatives OrElse Not McFreeTypePatches.TryGetValue(Entry.OriginalName, Patch) Then Continue For
+            Entry.OriginalName = Patch.OriginalName
+            Entry.LocalPath = McLibGet(Patch.OriginalName, CustomMcFolder:=CustomMcFolder)
+            Entry.Url = "https://libraries.minecraft.net/" & McLibGet(Patch.OriginalName, WithHead:=False, CustomMcFolder:=CustomMcFolder).Replace("\", "/")
+            Entry.Size = Patch.Size
+            Entry.SHA1 = Patch.SHA1
+        Next
         Return ResultArray.Values.ToList
     End Function
 
@@ -1843,8 +1866,10 @@ OnLoaded:
         '跳过校验
         If ShouldIgnoreFileCheck(Instance) Then
             Logger.Warn("设置要求尽量忽略文件检查，这可能会保留有误的文件")
+            Dim FreeTypePatchPaths As New HashSet(Of String)(McFreeTypePatches.Values.Select(Function(Patch) McLibGet(Patch.OriginalName)), StringComparer.OrdinalIgnoreCase)
             Result = Result.Where(
             Function(f)
+                If FreeTypePatchPaths.Contains(f.LocalPath) Then Return True '防止 FreeType 修复被跳过
                 If FileUtils.Exists(f.LocalPath) Then
                     Logger.Warn($"跳过下载的支持库文件：{f.LocalPath}")
                     Return False
