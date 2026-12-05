@@ -195,6 +195,66 @@ Public Class ModCategoryStore
     End Function
 
     ''' <summary>
+    ''' 新建一个虚拟分类。
+    ''' </summary>
+    Public Function AddCategory(Name As String, Color As String) As ModCategoryInfo
+        If String.IsNullOrWhiteSpace(Name) Then Return Nothing
+        Dim Category As New ModCategoryInfo With {
+            .Id = Guid.NewGuid().ToString("N").Substring(0, 8),
+            .Name = Name.Trim(),
+            .Color = If(Color, ""),
+            .Order = Categories.Count
+        }
+        While Categories.Any(Function(c) c.Id = Category.Id)
+            Category.Id = Guid.NewGuid().ToString("N").Substring(0, 8)
+        End While
+        Categories.Add(Category)
+        Save()
+        Return Category
+    End Function
+
+    ''' <summary>
+    ''' 修改分类名称或颜色，传 Nothing 表示不改。
+    ''' </summary>
+    Public Function UpdateCategory(Id As String, Optional Name As String = Nothing, Optional Color As String = Nothing) As Boolean
+        Dim Category = Categories.FirstOrDefault(Function(c) c.Id = Id)
+        If Category Is Nothing Then Return False
+        If Name IsNot Nothing Then Category.Name = Name.Trim()
+        If Color IsNot Nothing Then Category.Color = Color
+        Return Save()
+    End Function
+
+    ''' <summary>
+    ''' 删除分类，分类中的 Mod 会回到未分类。
+    ''' </summary>
+    Public Function RemoveCategory(Id As String) As Boolean
+        Dim Category = Categories.FirstOrDefault(Function(c) c.Id = Id)
+        If Category Is Nothing Then Return False
+        Categories.Remove(Category)
+        For i = 0 To Categories.Count - 1
+            Categories(i).Order = i
+        Next
+        For Each Meta As ModMeta In Mods.Values
+            If Meta.Category = Id Then Meta.Category = ""
+        Next
+        Return Save()
+    End Function
+
+    ''' <summary>
+    ''' 把 Mod 移到指定分类；传空字符串表示移到未分类。
+    ''' </summary>
+    Public Function SetModCategory(EnabledName As String, CategoryId As String) As Boolean
+        If Not String.IsNullOrEmpty(CategoryId) AndAlso Not Categories.Any(Function(c) c.Id = CategoryId) Then Return False
+        Dim Meta = GetMeta(EnabledName)
+        If Meta Is Nothing Then
+            Meta = New ModMeta With {.Origin = OriginUser, .FirstSeen = GetNowText()}
+        End If
+        Meta.Category = If(CategoryId, "")
+        Mods(EnabledName) = Meta
+        Return Save()
+    End Function
+
+    ''' <summary>
     ''' 读取指定 Mod 的元数据，不存在时返回 Nothing。
     ''' </summary>
     Public Function GetMeta(EnabledName As String) As ModMeta

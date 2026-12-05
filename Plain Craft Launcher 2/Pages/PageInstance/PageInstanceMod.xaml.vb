@@ -144,7 +144,7 @@ Public Class PageInstanceMod
         Dim BtnCont As New MyIconButton With {.LogoScale = 1, .Logo = Logo.IconButtonInfo, .Tag = sender}
         BtnCont.ToolTip = "详情"
         AddHandler BtnCont.Click, AddressOf Info_Click
-        AddHandler sender.MouseRightButtonUp, AddressOf Info_Click
+        AddHandler sender.MouseRightButtonUp, AddressOf ModItem_RightClick
         Dim BtnDelete As New MyIconButton With {.LogoScale = 1, .Logo = Logo.IconButtonDelete, .Tag = sender}
         BtnDelete.ToolTip = "删除"
         AddHandler BtnDelete.Click, AddressOf Delete_Click
@@ -177,15 +177,20 @@ Public Class PageInstanceMod
         '重新列出列表
         AniControlEnabled += 1
         PanList.Children.Clear()
-        If ShowingMods.Any() OrElse Tombstones.Any() Then
-            PanList.Visibility = Visibility.Visible
+        If Store IsNot Nothing AndAlso Store.Categories.Any() Then
+            '有自定义分类时按分类分组；原版/新增降级为筛选条件。
+            For Each Category As ModCategoryStore.ModCategoryInfo In Store.Categories.OrderBy(Function(c) c.Order)
+                AddCategoryGroup(Category, ShowingMods.Where(Function(m) IsInCategory(Store, m, Category.Id)))
+            Next
+            AddCategoryGroup(Nothing, ShowingMods.Where(Function(m) IsUncategorized(Store, m)))
+        Else
+            '还没有自定义分类时保留原来的来源分组，避免第一次打开全挤进“未分类”。
             AddModGroup("pack", "原版", ShowingMods.Where(Function(m) IsOriginGroup(Store, m, ModCategoryStore.OriginPack)))
             AddModGroup("user", "新增", ShowingMods.Where(Function(m) IsOriginGroup(Store, m, ModCategoryStore.OriginUser)))
             AddModGroup("other", "未分类", ShowingMods.Where(Function(m) Not IsOriginGroup(Store, m, ModCategoryStore.OriginPack) AndAlso Not IsOriginGroup(Store, m, ModCategoryStore.OriginUser)))
-            AddTombstoneGroup(Tombstones)
-        Else
-            PanList.Visibility = Visibility.Collapsed
         End If
+        AddTombstoneGroup(Tombstones)
+        PanList.Visibility = If(PanList.Children.Count > 0, Visibility.Visible, Visibility.Collapsed)
         AniControlEnabled -= 1
         SelectedMods = SelectedMods.Where(Function(m) ShowingMods.Any(Function(s) s.EnabledName = m)).ToList '取消选中已经不显示的 Mod
         RefreshBars()
@@ -197,6 +202,51 @@ Public Class PageInstanceMod
     Private Function IsOriginGroup(Store As ModCategoryStore, ModEntry As LocalResourceFile, Origin As String) As Boolean
         Return Store IsNot Nothing AndAlso Store.GetOrigin(ModEntry.EnabledName) = Origin
     End Function
+
+    Private Function IsInCategory(Store As ModCategoryStore, ModEntry As LocalResourceFile, CategoryId As String) As Boolean
+        If Store Is Nothing Then Return False
+        Dim Meta = Store.GetMeta(ModEntry.EnabledName)
+        Return Meta IsNot Nothing AndAlso Meta.Category = CategoryId
+    End Function
+
+    Private Function IsUncategorized(Store As ModCategoryStore, ModEntry As LocalResourceFile) As Boolean
+        If Store Is Nothing Then Return True
+        Dim Meta = Store.GetMeta(ModEntry.EnabledName)
+        If Meta Is Nothing OrElse String.IsNullOrEmpty(Meta.Category) Then Return True
+        Return Not Store.Categories.Any(Function(c) c.Id = Meta.Category)
+    End Function
+
+    ''' <summary>
+    ''' 添加一个自定义分类分组。Category 为 Nothing 时表示“未分类”。
+    ''' </summary>
+    Private Sub AddCategoryGroup(Category As ModCategoryStore.ModCategoryInfo,
+                                 GroupMods As IEnumerable(Of LocalResourceFile))
+        Dim Items = GroupMods.ToList()
+        Dim ShowEmpty As Boolean = Not IsSearching AndAlso Filter = FilterType.All
+        If Category Is Nothing AndAlso Not Items.Any() Then Return
+        If Category IsNot Nothing AndAlso Not Items.Any() AndAlso Not ShowEmpty Then Return
+
+        Dim GroupKey As String = If(Category Is Nothing, "uncategorized", "cat:" & Category.Id)
+        Dim GroupTitle As String = If(Category Is Nothing, "未分类", Category.Name)
+        Dim Header As New MyModCategoryHeader With {
+            .GroupKey = GroupKey,
+            .Title = GroupTitle,
+            .Count = Items.Count,
+            .AccentColor = If(Category Is Nothing, "", Category.Color),
+            .Collapsed = CollapsedGroups.Contains(GroupKey),
+            .Tag = Category
+        }
+        AddHandler Header.Toggled, AddressOf ModCategoryHeader_Toggled
+        AddHandler Header.MouseRightButtonUp, AddressOf ModGroupHeader_RightClick
+        PanList.Children.Add(Header)
+        If Header.Collapsed Then Return
+        For Each TargetMod As LocalResourceFile In Items
+            Dim Item As MyLocalModItem = Nothing
+            If Not ModItems.TryGetValue(TargetMod.EnabledName, Item) Then Continue For
+            Item.Checked = SelectedMods.Contains(TargetMod.EnabledName)
+            PanList.Children.Add(Item)
+        Next
+    End Sub
 
     ''' <summary>
     ''' 添加一个可折叠的 Mod 分组。
@@ -254,7 +304,7 @@ Public Class PageInstanceMod
     End Sub
 
     ''' <summary>
-    ''' 分组头的右键菜单：重建基线、手动删除检测开关。
+    ''' 分组头的右键菜单：分类管理、重建基线、手动删除检测开关。
     ''' </summary>
     Private Sub ModGroupHeader_RightClick(sender As Object, e As MouseButtonEventArgs)
         Dim Header = TryCast(sender, MyModCategoryHeader)
@@ -264,6 +314,18 @@ Public Class PageInstanceMod
             .PlacementTarget = Header,
             .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint
         }
+        Dim Category = TryCast(Header.Tag, ModCategoryStore.ModCategoryInfo)
+        If Category IsNot Nothing Then
+            Dim BtnRename As New MyMenuItem With {.Header = "重命名分类..."}
+            AddHandler BtnRename.Click, Sub(s As Object, args As RoutedEventArgs) RenameCategory(Category)
+            Dim BtnColor As New MyMenuItem With {.Header = "修改分类颜色..."}
+            AddHandler BtnColor.Click, Sub(s As Object, args As RoutedEventArgs) ChangeCategoryColor(Category)
+            Dim BtnDelete As New MyMenuItem With {.Header = "删除分类..."}
+            AddHandler BtnDelete.Click, Sub(s As Object, args As RoutedEventArgs) DeleteCategory(Category)
+            Menu.Items.Add(BtnRename)
+            Menu.Items.Add(BtnColor)
+            Menu.Items.Add(BtnDelete)
+        End If
         Dim BtnRebuild As New MyMenuItem With {.Header = "重建基线..."}
         AddHandler BtnRebuild.Click, Sub(s As Object, args As RoutedEventArgs) RebuildModBaseline()
         Dim BtnAutoTombstone As New MyMenuItem With {
@@ -275,6 +337,114 @@ Public Class PageInstanceMod
         Menu.Items.Add(BtnRebuild)
         Menu.Items.Add(BtnAutoTombstone)
         Header.ContextMenu = Menu
+        Menu.IsOpen = True
+    End Sub
+
+    Private Shared ReadOnly CategoryColorValues As String() = {"#4C9AFF", "#3FB950", "#D29922", "#F85149", "#A371F7", "#39C5CF"}
+    Private Shared ReadOnly CategoryColorNames As String() = {"蓝色", "绿色", "黄色", "红色", "紫色", "青色"}
+
+    ''' <summary>
+    ''' 弹出一个固定色板，返回选中的颜色；取消时返回 Nothing。
+    ''' </summary>
+    Private Function ChooseCategoryColor(Current As String) As String
+        Dim Choices As New List(Of IMyRadio)
+        For i = 0 To CategoryColorValues.Length - 1
+            Choices.Add(New MyRadioBox With {
+                .Text = CategoryColorNames(i),
+                .Checked = String.Equals(CategoryColorValues(i), Current, StringComparison.OrdinalIgnoreCase)
+            })
+        Next
+        Dim Result = MyMsgBoxSelect(Choices, "选择分类颜色", "确定", "取消")
+        If Result Is Nothing Then Return Nothing
+        Return CategoryColorValues(Result.Value)
+    End Function
+
+    Private Sub CreateCategory()
+        If ModStore Is Nothing Then Return
+        Dim NewName = MyMsgBoxInput("新建分类", "给这个分类起个名字。", "", HintText:="例如：优化、实用、科技")
+        If String.IsNullOrWhiteSpace(NewName) Then Return
+        Dim NewColor = ChooseCategoryColor(CategoryColorValues(0))
+        If NewColor Is Nothing Then NewColor = CategoryColorValues(0)
+        If ModStore.AddCategory(NewName, NewColor) IsNot Nothing Then
+            Hint($"已创建分类 {NewName.Trim()}", HintType.Green)
+            RefreshUI()
+        Else
+            Hint("创建分类失败，请查看日志", HintType.Red)
+        End If
+    End Sub
+
+    Private Sub RenameCategory(Category As ModCategoryStore.ModCategoryInfo)
+        Dim NewName = MyMsgBoxInput("重命名分类", "输入新的分类名称。", Category.Name, HintText:="分类名称")
+        If String.IsNullOrWhiteSpace(NewName) OrElse NewName.Trim() = Category.Name Then Return
+        If ModStore.UpdateCategory(Category.Id, Name:=NewName.Trim()) Then
+            Hint("已重命名分类", HintType.Green)
+            RefreshUI()
+        Else
+            Hint("重命名分类失败，请查看日志", HintType.Red)
+        End If
+    End Sub
+
+    Private Sub ChangeCategoryColor(Category As ModCategoryStore.ModCategoryInfo)
+        Dim NewColor = ChooseCategoryColor(Category.Color)
+        If NewColor Is Nothing Then Return
+        If ModStore.UpdateCategory(Category.Id, Color:=NewColor) Then
+            Hint("已修改分类颜色", HintType.Green)
+            RefreshUI()
+        Else
+            Hint("修改分类颜色失败，请查看日志", HintType.Red)
+        End If
+    End Sub
+
+    Private Sub DeleteCategory(Category As ModCategoryStore.ModCategoryInfo)
+        If MyMsgBox($"删除分类「{Category.Name}」？{vbCrLf}{vbCrLf}分类里的 Mod 会回到未分类，不会删除任何文件。",
+                    "删除分类", "删除", "取消", IsWarn:=True) <> 1 Then Return
+        If ModStore.RemoveCategory(Category.Id) Then
+            Hint("已删除分类", HintType.Green)
+            RefreshUI()
+        Else
+            Hint("删除分类失败，请查看日志", HintType.Red)
+        End If
+    End Sub
+
+    Private Sub MoveModToCategory(Item As MyLocalModItem, CategoryId As String)
+        If ModStore Is Nothing OrElse Item Is Nothing Then Return
+        If ModStore.SetModCategory(Item.Entry.EnabledName, CategoryId) Then
+            RefreshUI()
+        Else
+            Hint("移动分类失败，请查看日志", HintType.Red)
+        End If
+    End Sub
+
+    Private Sub ModItem_RightClick(sender As Object, e As MouseButtonEventArgs)
+        Dim Item = TryCast(sender, MyLocalModItem)
+        If Item Is Nothing OrElse ModStore Is Nothing Then Return
+        e.Handled = True
+        Dim Menu As New ContextMenu With {
+            .PlacementTarget = Item,
+            .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint
+        }
+        Dim BtnInfo As New MyMenuItem With {.Header = "详情"}
+        AddHandler BtnInfo.Click, Sub(s As Object, args As RoutedEventArgs) Info_Click(Item, EventArgs.Empty)
+        Menu.Items.Add(BtnInfo)
+        Dim Meta = ModStore.GetMeta(Item.Entry.EnabledName)
+        For Each Category As ModCategoryStore.ModCategoryInfo In ModStore.Categories.OrderBy(Function(c) c.Order)
+            Dim TargetCategory = Category
+            Dim BtnCategory As New MyMenuItem With {
+                .Header = $"移到：{Category.Name}",
+                .IsCheckable = True,
+                .IsChecked = Meta IsNot Nothing AndAlso Meta.Category = Category.Id
+            }
+            AddHandler BtnCategory.Click, Sub(s As Object, args As RoutedEventArgs) MoveModToCategory(Item, TargetCategory.Id)
+            Menu.Items.Add(BtnCategory)
+        Next
+        Dim BtnUncategorized As New MyMenuItem With {
+            .Header = "移到：未分类",
+            .IsCheckable = True,
+            .IsChecked = Meta Is Nothing OrElse String.IsNullOrEmpty(Meta.Category)
+        }
+        AddHandler BtnUncategorized.Click, Sub(s As Object, args As RoutedEventArgs) MoveModToCategory(Item, "")
+        Menu.Items.Add(BtnUncategorized)
+        Item.ContextMenu = Menu
         Menu.IsOpen = True
     End Sub
 
@@ -336,14 +506,26 @@ Public Class PageInstanceMod
         Dim AnyCount As Integer = 0
         Dim EnabledCount As Integer = 0
         Dim UpdateCount As Integer = 0
+        Dim PackCount As Integer = 0
+        Dim UserCount As Integer = 0
         For Each ModItem In If(IsSearching, SearchResult, If(LocalResourceLoader.Output, New List(Of LocalResourceFile)))
             AnyCount += 1
             If ModItem.HasUpdate Then UpdateCount += 1
             If ModItem.IsEnabled Then EnabledCount += 1
+            Select Case If(ModStore?.GetOrigin(ModItem.EnabledName), "")
+                Case ModCategoryStore.OriginPack
+                    PackCount += 1
+                Case ModCategoryStore.OriginUser
+                    UserCount += 1
+            End Select
         Next
         Dim DisabledCount As Integer = AnyCount - EnabledCount
         '显示
         BtnFilterAll.Text = If(IsSearching, "搜索结果", "全部") & $" ({AnyCount})"
+        BtnFilterPack.Text = $"原版 ({PackCount})"
+        BtnFilterPack.Visibility = If(Filter = FilterType.Pack OrElse PackCount > 0, Visibility.Visible, Visibility.Collapsed)
+        BtnFilterUser.Text = $"新增 ({UserCount})"
+        BtnFilterUser.Visibility = If(Filter = FilterType.User OrElse UserCount > 0, Visibility.Visible, Visibility.Collapsed)
         BtnFilterCanUpdate.Text = $"可更新 ({UpdateCount})"
         BtnFilterCanUpdate.Visibility = If(Filter = FilterType.CanUpdate OrElse UpdateCount > 0, Visibility.Visible, Visibility.Collapsed)
         BtnFilterEnabled.Text = $"启用 ({EnabledCount})"
@@ -441,6 +623,10 @@ Public Class PageInstanceMod
     ''' </summary>
     Private Sub BtnManageSelectAll_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnManageSelectAll.Click
         ChangeAllSelected(VisibleModKeys.Count > 0 AndAlso SelectedMods.Count < VisibleModKeys.Count)
+    End Sub
+
+    Private Sub BtnManageCategory_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnManageCategory.Click
+        CreateCategory()
     End Sub
 
     ''' <summary>
@@ -580,6 +766,10 @@ Install:
                     BtnFilterEnabled.Checked = True
                 Case FilterType.Disabled
                     BtnFilterDisabled.Checked = True
+                Case FilterType.Pack
+                    BtnFilterPack.Checked = True
+                Case FilterType.User
+                    BtnFilterUser.Checked = True
                 Case Else
                     BtnFilterCanUpdate.Checked = True
             End Select
@@ -591,6 +781,8 @@ Install:
         Enabled = 1
         Disabled = 2
         CanUpdate = 3
+        Pack = 4
+        User = 5
     End Enum
 
     ''' <summary>
@@ -606,13 +798,17 @@ Install:
                 Return Not CheckingMod.IsEnabled
             Case FilterType.CanUpdate
                 Return CheckingMod.HasUpdate
+            Case FilterType.Pack
+                Return ModStore IsNot Nothing AndAlso ModStore.GetOrigin(CheckingMod.EnabledName) = ModCategoryStore.OriginPack
+            Case FilterType.User
+                Return ModStore IsNot Nothing AndAlso ModStore.GetOrigin(CheckingMod.EnabledName) = ModCategoryStore.OriginUser
             Case Else
                 Return False
         End Select
     End Function
 
     '点击筛选项触发的改变
-    Private Sub ChangeFilter(sender As MyRadioButton, raiseByMouse As Boolean) Handles BtnFilterAll.Check, BtnFilterCanUpdate.Check, BtnFilterDisabled.Check, BtnFilterEnabled.Check
+    Private Sub ChangeFilter(sender As MyRadioButton, raiseByMouse As Boolean) Handles BtnFilterAll.Check, BtnFilterCanUpdate.Check, BtnFilterDisabled.Check, BtnFilterEnabled.Check, BtnFilterPack.Check, BtnFilterUser.Check
         Filter = sender.Tag
         RefreshUI()
     End Sub

@@ -38,6 +38,27 @@ Public Class MyModCategoryHeader
         End Set
     End Property
     Private _Count As Integer = 0
+    ''' <summary>
+    ''' 分类颜色，空字符串表示不显示色条。
+    ''' </summary>
+    Public Property AccentColor As String
+        Get
+            Return _AccentColor
+        End Get
+        Set(value As String)
+            _AccentColor = If(value, "")
+            If String.IsNullOrEmpty(_AccentColor) Then
+                AccentBar.Background = New MyColor(0, 0, 0, 0)
+                Return
+            End If
+            Try
+                AccentBar.Background = New MyColor(_AccentColor)
+            Catch
+                AccentBar.Background = New MyColor(0, 0, 0, 0)
+            End Try
+        End Set
+    End Property
+    Private _AccentColor As String = ""
 
     Public Event Toggled(sender As MyModCategoryHeader, e As EventArgs)
 

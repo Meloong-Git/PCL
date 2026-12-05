@@ -5,6 +5,8 @@
       SnapsToDevicePixels="True" UseLayoutRounding="False">
     <Border x:Name="PanBack" CornerRadius="4" Background="{DynamicResource ColorBrush7}" Opacity="0.7"
             SnapsToDevicePixels="True" IsHitTestVisible="False" />
+    <Border x:Name="AccentBar" Width="3" HorizontalAlignment="Left" Margin="3,7,0,7" CornerRadius="2"
+            Background="Transparent" IsHitTestVisible="False" SnapsToDevicePixels="True" />
     <Grid Margin="9,0,11,0" IsHitTestVisible="False">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="18" />
