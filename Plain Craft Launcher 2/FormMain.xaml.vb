@@ -11,6 +11,9 @@ Public Class FormMain
         Dim FeatureList As New List(Of KeyValuePair(Of Integer, String))
         '统计更新日志条目
         If BuildType = BuildTypes.Release Then
+            If LastVersion < 419 Then 'Release 2.99.1.1
+                FeatureCount += 1
+            End If
             If LastVersion < 417 Then 'Release 2.99.1.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "优化：重做 PCL 的更新流程，以减少流量消耗、提高安全性"))
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(2, "优化：增加签名校验、警告弹窗等，以提高安全性"))
@@ -113,6 +116,9 @@ Public Class FormMain
             '3：BUG+ IMP* FEAT-
             '2：BUG* IMP-
             '1：BUG-
+            If LastVersion < 420 Then 'Snapshot 2.99.1.1
+                FeatureCount += 1
+            End If
             If LastVersion < 418 Then 'Snapshot 2.99.1.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "优化：重做 PCL 的更新流程，以减少流量消耗、提高安全性"))
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(2, "优化：增加签名校验、警告弹窗等，以提高安全性"))
