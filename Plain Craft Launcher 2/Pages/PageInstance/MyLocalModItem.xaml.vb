@@ -70,6 +70,28 @@ Public Class MyLocalModItem
         End Set
     End Property
 
+    ''' <summary>
+    ''' 所属分类的颜色，用于给整组条目铺一层很淡的底色。
+    ''' </summary>
+    Public Property CategoryTint As String
+        Get
+            Return _CategoryTint
+        End Get
+        Set(value As String)
+            _CategoryTint = If(value, "")
+            If String.IsNullOrEmpty(_CategoryTint) Then
+                SetResourceReference(BackgroundProperty, "ColorBrushSemiTransparent")
+                Return
+            End If
+            Try
+                Background = New MyColor(30, New MyColor(_CategoryTint))
+            Catch
+                SetResourceReference(BackgroundProperty, "ColorBrushSemiTransparent")
+            End Try
+        End Set
+    End Property
+    Private _CategoryTint As String = ""
+
 #End Region
 
 #Region "点击与勾选"

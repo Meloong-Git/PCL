@@ -39,7 +39,7 @@ Public Class MyModCategoryHeader
     End Property
     Private _Count As Integer = 0
     ''' <summary>
-    ''' 分类颜色，空字符串表示不显示色条。
+    ''' 分类颜色，空字符串表示不显示颜色。整块分组头使用淡色底，左侧保留深色条。
     ''' </summary>
     Public Property AccentColor As String
         Get
@@ -49,16 +49,27 @@ Public Class MyModCategoryHeader
             _AccentColor = If(value, "")
             If String.IsNullOrEmpty(_AccentColor) Then
                 AccentBar.Background = New MyColor(0, 0, 0, 0)
+                PanBack.SetResourceReference(Border.BackgroundProperty, "ColorBrush7")
+                _BaseOpacity = 0.7
+                PanBack.Opacity = _BaseOpacity
                 Return
             End If
             Try
-                AccentBar.Background = New MyColor(_AccentColor)
+                Dim ColorValue = New MyColor(_AccentColor)
+                AccentBar.Background = ColorValue
+                PanBack.Background = New MyColor(70, ColorValue)
+                _BaseOpacity = 0.95
+                PanBack.Opacity = _BaseOpacity
             Catch
                 AccentBar.Background = New MyColor(0, 0, 0, 0)
+                PanBack.SetResourceReference(Border.BackgroundProperty, "ColorBrush7")
+                _BaseOpacity = 0.7
+                PanBack.Opacity = _BaseOpacity
             End Try
         End Set
     End Property
     Private _AccentColor As String = ""
+    Private _BaseOpacity As Double = 0.7
 
     Public Event Toggled(sender As MyModCategoryHeader, e As EventArgs)
 
@@ -72,7 +83,7 @@ Public Class MyModCategoryHeader
     End Sub
 
     Private Sub PanBack_MouseLeave() Handles Me.MouseLeave
-        PanBack.Opacity = 0.7
+        PanBack.Opacity = _BaseOpacity
     End Sub
 
     Private Sub PanBack_MouseLeftButtonUp(sender As Object, e As MouseButtonEventArgs) Handles Me.MouseLeftButtonUp

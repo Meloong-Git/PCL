@@ -228,6 +228,7 @@
       <DependentUpon>MyLocalModItem.xaml</DependentUpon>
     </Compile>
     <Compile Include="Pages\PageInstance\ModCategoryStore.vb" />
+    <Compile Include="Pages\PageInstance\MyColorRadioBox.vb" />
     <Compile Include="Pages\PageInstance\MyModCategoryHeader.xaml.vb">
       <DependentUpon>MyModCategoryHeader.xaml</DependentUpon>
     </Compile>

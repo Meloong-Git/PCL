@@ -244,6 +244,7 @@ Public Class PageInstanceMod
             Dim Item As MyLocalModItem = Nothing
             If Not ModItems.TryGetValue(TargetMod.EnabledName, Item) Then Continue For
             Item.Checked = SelectedMods.Contains(TargetMod.EnabledName)
+            Item.CategoryTint = If(Category Is Nothing, "", Category.Color)
             PanList.Children.Add(Item)
         Next
     End Sub
@@ -268,6 +269,7 @@ Public Class PageInstanceMod
             Dim Item As MyLocalModItem = Nothing
             If Not ModItems.TryGetValue(TargetMod.EnabledName, Item) Then Continue For
             Item.Checked = SelectedMods.Contains(TargetMod.EnabledName) '更新选中状态
+            Item.CategoryTint = ""
             PanList.Children.Add(Item)
         Next
     End Sub
@@ -312,24 +314,27 @@ Public Class PageInstanceMod
         e.Handled = True
         Dim Menu As New ContextMenu With {
             .PlacementTarget = Header,
-            .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint
+            .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
+            .MinWidth = 185
         }
         Dim Category = TryCast(Header.Tag, ModCategoryStore.ModCategoryInfo)
         If Category IsNot Nothing Then
-            Dim BtnRename As New MyMenuItem With {.Header = "重命名分类..."}
+            Dim BtnRename As New MyMenuItem With {.Header = "重命名...", .Icon = IconRename}
             AddHandler BtnRename.Click, Sub(s As Object, args As RoutedEventArgs) RenameCategory(Category)
-            Dim BtnColor As New MyMenuItem With {.Header = "修改分类颜色..."}
+            Dim BtnColor As New MyMenuItem With {.Header = "修改颜色...", .Icon = IconColor}
             AddHandler BtnColor.Click, Sub(s As Object, args As RoutedEventArgs) ChangeCategoryColor(Category)
-            Dim BtnDelete As New MyMenuItem With {.Header = "删除分类..."}
+            Dim BtnDelete As New MyMenuItem With {.Header = "删除分类...", .Icon = IconDelete}
             AddHandler BtnDelete.Click, Sub(s As Object, args As RoutedEventArgs) DeleteCategory(Category)
             Menu.Items.Add(BtnRename)
             Menu.Items.Add(BtnColor)
             Menu.Items.Add(BtnDelete)
+            AddMenuSeparator(Menu)
         End If
-        Dim BtnRebuild As New MyMenuItem With {.Header = "重建基线..."}
+        Dim BtnRebuild As New MyMenuItem With {.Header = "重建基线...", .Icon = IconRefresh}
         AddHandler BtnRebuild.Click, Sub(s As Object, args As RoutedEventArgs) RebuildModBaseline()
         Dim BtnAutoTombstone As New MyMenuItem With {
             .Header = "自动记录手动删除",
+            .Icon = If(AutoTombstoneEnabled, IconCheck, IconMinus),
             .IsCheckable = True,
             .IsChecked = AutoTombstoneEnabled
         }
@@ -342,6 +347,20 @@ Public Class PageInstanceMod
 
     Private Shared ReadOnly CategoryColorValues As String() = {"#4C9AFF", "#3FB950", "#D29922", "#F85149", "#A371F7", "#39C5CF"}
     Private Shared ReadOnly CategoryColorNames As String() = {"蓝色", "绿色", "黄色", "红色", "紫色", "青色"}
+    Private Shared ReadOnly IconRename As String = "F1 M 53.2929,21.2929L 54.7071,22.7071C 56.4645,24.4645 56.4645,27.3137 54.7071,29.0711L 52.2323,31.5459L 44.4541,23.7677L 46.9289,21.2929C 48.6863,19.5355 51.5355,19.5355 53.2929,21.2929 Z M 31.7262,52.052L 23.948,44.2738L 43.0399,25.182L 50.818,32.9601L 31.7262,52.052 Z M 23.2409,47.1023L 28.8977,52.7591L 21.0463,54.9537L 23.2409,47.1023 Z"
+    Private Shared ReadOnly IconDelete As String = "F1 M 26.9166,22.1667L 37.9999,33.25L 49.0832,22.1668L 53.8332,26.9168L 42.7499,38L 53.8332,49.0834L 49.0833,53.8334L 37.9999,42.75L 26.9166,53.8334L 22.1666,49.0833L 33.25,38L 22.1667,26.9167L 26.9166,22.1667 Z"
+    Private Shared ReadOnly IconRefresh As String = "F1 M 38,20.5833C 42.9908,20.5833 47.4912,22.6825 50.6667,26.046L 50.6667,17.4167L 55.4166,22.1667L 55.4167,34.8333L 42.75,34.8333L 38,30.0833L 46.8512,30.0833C 44.6768,27.6539 41.517,26.125 38,26.125C 31.9785,26.125 27.0037,30.6068 26.2296,36.4167L 20.6543,36.4167C 21.4543,27.5397 28.9148,20.5833 38,20.5833 Z M 38,49.875C 44.0215,49.875 48.9963,45.3932 49.7703,39.5833L 55.3457,39.5833C 54.5457,48.4603 47.0852,55.4167 38,55.4167C 33.0092,55.4167 28.5088,53.3175 25.3333,49.954L 25.3333,58.5833L 20.5833,53.8333L 20.5833,41.1667L 33.25,41.1667L 38,45.9167L 29.1487,45.9167C 31.3231,48.3461 34.483,49.875 38,49.875 Z"
+    Private Shared ReadOnly IconColor As String = "F1 M 32,3C 24,3 19,13 19,21A 13,13 0 0 0 45,21C 45,13 40,3 32,3 Z M 32,14A 6,6 0 1 1 32,26A 6,6 0 1 1 32,14 Z"
+    Private Shared ReadOnly IconFolder As String = "F1 M 19,50L 28,34L 63,34L 54,50L 19,50 Z M 19,28.0001L 35,28C 36,25 37.4999,24.0001 37.4999,24.0001L 48.75,24C 49.3023,24 50,24.6977 50,25.25L 50,28L 54,28.0001L 54,32L 27,32L 19,46.4L 19,28.0001 Z"
+    Private Shared ReadOnly IconInfo As String = "F1 M 30,8H 38V 16H 30 Z M 30,22H 38V 56H 30 Z"
+    Private Shared ReadOnly IconCheck As String = "F1 M 8,30L 20,42L 50,10L 56,16L 20,52L 2,36 Z"
+    Private Shared ReadOnly IconMinus As String = "F1 M 8,28H 56V 36H 8 Z"
+
+    Private Sub AddMenuSeparator(Menu As ContextMenu)
+        Dim Line As New Border With {.Height = 1, .Margin = New Thickness(7, 3, 7, 3)}
+        Line.SetResourceReference(Border.BackgroundProperty, "ColorBrush6")
+        Menu.Items.Add(Line)
+    End Sub
 
     ''' <summary>
     ''' 弹出一个固定色板，返回选中的颜色；取消时返回 Nothing。
@@ -349,10 +368,10 @@ Public Class PageInstanceMod
     Private Function ChooseCategoryColor(Current As String) As String
         Dim Choices As New List(Of IMyRadio)
         For i = 0 To CategoryColorValues.Length - 1
-            Choices.Add(New MyRadioBox With {
-                .Text = CategoryColorNames(i),
+            Dim Choice As New MyColorRadioBox(CategoryColorValues(i), CategoryColorNames(i)) With {
                 .Checked = String.Equals(CategoryColorValues(i), Current, StringComparison.OrdinalIgnoreCase)
-            })
+            }
+            Choices.Add(Choice)
         Next
         Dim Result = MyMsgBoxSelect(Choices, "选择分类颜色", "确定", "取消")
         If Result Is Nothing Then Return Nothing
@@ -421,16 +440,19 @@ Public Class PageInstanceMod
         e.Handled = True
         Dim Menu As New ContextMenu With {
             .PlacementTarget = Item,
-            .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint
+            .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
+            .MinWidth = 185
         }
-        Dim BtnInfo As New MyMenuItem With {.Header = "详情"}
+        Dim BtnInfo As New MyMenuItem With {.Header = "详情", .Icon = IconInfo}
         AddHandler BtnInfo.Click, Sub(s As Object, args As RoutedEventArgs) Info_Click(Item, EventArgs.Empty)
         Menu.Items.Add(BtnInfo)
+        AddMenuSeparator(Menu)
         Dim Meta = ModStore.GetMeta(Item.Entry.EnabledName)
         For Each Category As ModCategoryStore.ModCategoryInfo In ModStore.Categories.OrderBy(Function(c) c.Order)
             Dim TargetCategory = Category
             Dim BtnCategory As New MyMenuItem With {
                 .Header = $"移到：{Category.Name}",
+                .Icon = IconFolder,
                 .IsCheckable = True,
                 .IsChecked = Meta IsNot Nothing AndAlso Meta.Category = Category.Id
             }
@@ -439,6 +461,7 @@ Public Class PageInstanceMod
         Next
         Dim BtnUncategorized As New MyMenuItem With {
             .Header = "移到：未分类",
+            .Icon = If(Meta Is Nothing OrElse String.IsNullOrEmpty(Meta.Category), IconCheck, IconMinus),
             .IsCheckable = True,
             .IsChecked = Meta Is Nothing OrElse String.IsNullOrEmpty(Meta.Category)
         }
