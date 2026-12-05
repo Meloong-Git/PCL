@@ -345,8 +345,6 @@ Public Class PageInstanceMod
         Menu.IsOpen = True
     End Sub
 
-    Private Shared ReadOnly CategoryColorValues As String() = {"#4C9AFF", "#3FB950", "#D29922", "#F85149", "#A371F7", "#39C5CF"}
-    Private Shared ReadOnly CategoryColorNames As String() = {"蓝色", "绿色", "黄色", "红色", "紫色", "青色"}
     Private Shared ReadOnly IconRename As String = "F1 M 53.2929,21.2929L 54.7071,22.7071C 56.4645,24.4645 56.4645,27.3137 54.7071,29.0711L 52.2323,31.5459L 44.4541,23.7677L 46.9289,21.2929C 48.6863,19.5355 51.5355,19.5355 53.2929,21.2929 Z M 31.7262,52.052L 23.948,44.2738L 43.0399,25.182L 50.818,32.9601L 31.7262,52.052 Z M 23.2409,47.1023L 28.8977,52.7591L 21.0463,54.9537L 23.2409,47.1023 Z"
     Private Shared ReadOnly IconDelete As String = "F1 M 26.9166,22.1667L 37.9999,33.25L 49.0832,22.1668L 53.8332,26.9168L 42.7499,38L 53.8332,49.0834L 49.0833,53.8334L 37.9999,42.75L 26.9166,53.8334L 22.1666,49.0833L 33.25,38L 22.1667,26.9167L 26.9166,22.1667 Z"
     Private Shared ReadOnly IconRefresh As String = "F1 M 38,20.5833C 42.9908,20.5833 47.4912,22.6825 50.6667,26.046L 50.6667,17.4167L 55.4166,22.1667L 55.4167,34.8333L 42.75,34.8333L 38,30.0833L 46.8512,30.0833C 44.6768,27.6539 41.517,26.125 38,26.125C 31.9785,26.125 27.0037,30.6068 26.2296,36.4167L 20.6543,36.4167C 21.4543,27.5397 28.9148,20.5833 38,20.5833 Z M 38,49.875C 44.0215,49.875 48.9963,45.3932 49.7703,39.5833L 55.3457,39.5833C 54.5457,48.4603 47.0852,55.4167 38,55.4167C 33.0092,55.4167 28.5088,53.3175 25.3333,49.954L 25.3333,58.5833L 20.5833,53.8333L 20.5833,41.1667L 33.25,41.1667L 38,45.9167L 29.1487,45.9167C 31.3231,48.3461 34.483,49.875 38,49.875 Z"
@@ -363,27 +361,18 @@ Public Class PageInstanceMod
     End Sub
 
     ''' <summary>
-    ''' 弹出一个固定色板，返回选中的颜色；取消时返回 Nothing。
+    ''' 打开分类配色面板，返回选中的颜色；取消时返回 Nothing。
     ''' </summary>
     Private Function ChooseCategoryColor(Current As String) As String
-        Dim Choices As New List(Of IMyRadio)
-        For i = 0 To CategoryColorValues.Length - 1
-            Dim Choice As New MyColorRadioBox(CategoryColorValues(i), CategoryColorNames(i)) With {
-                .Checked = String.Equals(CategoryColorValues(i), Current, StringComparison.OrdinalIgnoreCase)
-            }
-            Choices.Add(Choice)
-        Next
-        Dim Result = MyMsgBoxSelect(Choices, "选择分类颜色", "确定", "取消")
-        If Result Is Nothing Then Return Nothing
-        Return CategoryColorValues(Result.Value)
+        Return MyModColorPicker.Show("选择分类颜色", Current)
     End Function
 
     Private Sub CreateCategory()
         If ModStore Is Nothing Then Return
         Dim NewName = MyMsgBoxInput("新建分类", "给这个分类起个名字。", "", HintText:="例如：优化、实用、科技")
         If String.IsNullOrWhiteSpace(NewName) Then Return
-        Dim NewColor = ChooseCategoryColor(CategoryColorValues(0))
-        If NewColor Is Nothing Then NewColor = CategoryColorValues(0)
+        Dim NewColor = ChooseCategoryColor("#4C9AFF")
+        If NewColor Is Nothing Then Return '取消配色就不创建分类
         If ModStore.AddCategory(NewName, NewColor) IsNot Nothing Then
             Hint($"已创建分类 {NewName.Trim()}", HintType.Green)
             RefreshUI()
