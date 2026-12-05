@@ -211,6 +211,7 @@ Public Class PageInstanceMod
             .Collapsed = CollapsedGroups.Contains(GroupKey)
         }
         AddHandler Header.Toggled, AddressOf ModCategoryHeader_Toggled
+        AddHandler Header.MouseRightButtonUp, AddressOf ModGroupHeader_RightClick
         PanList.Children.Add(Header)
         If Header.Collapsed Then Return
         For Each TargetMod As LocalResourceFile In Items
@@ -233,6 +234,7 @@ Public Class PageInstanceMod
             .Collapsed = CollapsedGroups.Contains("tombstone")
         }
         AddHandler Header.Toggled, AddressOf ModCategoryHeader_Toggled
+        AddHandler Header.MouseRightButtonUp, AddressOf ModGroupHeader_RightClick
         PanList.Children.Add(Header)
         If Header.Collapsed Then Return
         For Each Tombstone As ModCategoryStore.ModTombstone In Tombstones
@@ -249,6 +251,61 @@ Public Class PageInstanceMod
             CollapsedGroups.Remove(sender.GroupKey)
         End If
         RefreshUI()
+    End Sub
+
+    ''' <summary>
+    ''' 分组头的右键菜单：重建基线、手动删除检测开关。
+    ''' </summary>
+    Private Sub ModGroupHeader_RightClick(sender As Object, e As MouseButtonEventArgs)
+        Dim Header = TryCast(sender, MyModCategoryHeader)
+        If Header Is Nothing Then Return
+        e.Handled = True
+        Dim Menu As New ContextMenu With {
+            .PlacementTarget = Header,
+            .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint
+        }
+        Dim BtnRebuild As New MyMenuItem With {.Header = "重建基线..."}
+        AddHandler BtnRebuild.Click, Sub(s As Object, args As RoutedEventArgs) RebuildModBaseline()
+        Dim BtnAutoTombstone As New MyMenuItem With {
+            .Header = "自动记录手动删除",
+            .IsCheckable = True,
+            .IsChecked = AutoTombstoneEnabled
+        }
+        AddHandler BtnAutoTombstone.Click, Sub(s As Object, args As RoutedEventArgs) ToggleAutoTombstone()
+        Menu.Items.Add(BtnRebuild)
+        Menu.Items.Add(BtnAutoTombstone)
+        Header.ContextMenu = Menu
+        Menu.IsOpen = True
+    End Sub
+
+    Private ReadOnly Property AutoTombstoneEnabled As Boolean
+        Get
+            Return Settings.Get(Of Boolean)("ModCategoryAutoTombstone")
+        End Get
+    End Property
+
+    Private Sub ToggleAutoTombstone()
+        Dim NewValue As Boolean = Not AutoTombstoneEnabled
+        Settings.Set("ModCategoryAutoTombstone", NewValue)
+        If NewValue AndAlso ModStore IsNot Nothing Then
+            '立即按当前列表扫一遍，不必等下次重载。
+            ModStore.Sync(LocalResourceLoader.Output)
+        End If
+        Hint(If(NewValue, "已开启：手动删除或改名的原版 Mod 会记为墓碑", "已关闭：手动删除不再新增墓碑"))
+        RefreshUI()
+    End Sub
+
+    Private Sub RebuildModBaseline()
+        If ModStore Is Nothing Then Return
+        Dim Result = MyMsgBox($"重建基线会把当前所有 Mod 记为原版，之后新增的才记为新增。{vbCrLf}已有墓碑会保留。{vbCrLf}{vbCrLf}是否继续？",
+                              "重建 Mod 基线", "重建", "取消", IsWarn:=True)
+        If Result <> 1 Then Return
+        If ModStore.RebuildBaseline(LocalResourceLoader.Output) Then
+            Hint("已重建 Mod 基线", HintType.Green)
+            RefreshUI()
+        Else
+            Hint("重建基线失败，请查看日志", HintType.Red)
+        End If
     End Sub
 
     ''' <summary>

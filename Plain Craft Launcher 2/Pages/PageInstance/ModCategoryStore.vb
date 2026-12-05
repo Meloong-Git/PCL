@@ -143,8 +143,55 @@ Public Class ModCategoryStore
                 Changed = True
             End If
         Next
+
+        '可选：把手动删除或改名的原版文件也记成墓碑。默认关闭，避免把临时不可访问的目录误判为删除。
+        If Settings.Get(Of Boolean)("ModCategoryAutoTombstone") Then
+            Dim CurrentKeys As New HashSet(Of String)(CurrentList.Select(Function(m) m.EnabledName), StringComparer.OrdinalIgnoreCase)
+            For Each Pair As KeyValuePair(Of String, ModMeta) In Mods
+                If Pair.Value.Origin <> OriginPack OrElse Not String.IsNullOrEmpty(Pair.Value.DeletedAt) Then Continue For
+                If CurrentKeys.Contains(Pair.Key) Then Continue For
+                Pair.Value.DeletedAt = NowText
+                Changed = True
+            Next
+        End If
+
         If Changed Then Save()
         Return False
+    End Function
+
+    ''' <summary>
+    ''' 把当前所有 Mod 重新定为 pack 基线。
+    ''' 已有墓碑保留；当前文件如果此前是 user，会变成 pack。
+    ''' </summary>
+    Public Function RebuildBaseline(CurrentMods As IEnumerable(Of LocalResourceFile)) As Boolean
+        Dim CurrentList = CurrentMods.ToList()
+        Dim CurrentKeys As New HashSet(Of String)(CurrentList.Select(Function(m) m.EnabledName), StringComparer.OrdinalIgnoreCase)
+        Dim NowText As String = GetNowText()
+        Dim NewMods As New Dictionary(Of String, ModMeta)(StringComparer.OrdinalIgnoreCase)
+
+        '保留仍然有意义的墓碑；当前已存在的同名文件不算墓碑。
+        For Each Pair As KeyValuePair(Of String, ModMeta) In Mods
+            If CurrentKeys.Contains(Pair.Key) OrElse String.IsNullOrEmpty(Pair.Value.DeletedAt) Then Continue For
+            NewMods(Pair.Key) = Pair.Value
+        Next
+        For Each Entry As LocalResourceFile In CurrentList
+            Dim Meta = GetMeta(Entry.EnabledName)
+            If Meta Is Nothing Then Meta = New ModMeta()
+            Meta.Origin = OriginPack
+            Meta.DeletedAt = ""
+            If String.IsNullOrEmpty(Meta.FirstSeen) Then Meta.FirstSeen = NowText
+            NewMods(Entry.EnabledName) = Meta
+        Next
+
+        Mods.Clear()
+        For Each Pair As KeyValuePair(Of String, ModMeta) In NewMods
+            Mods(Pair.Key) = Pair.Value
+        Next
+        BaselineAt = NowText
+        IsNew = False
+        Dim Saved As Boolean = Save()
+        If Saved Then Logger.Info($"已重建版本 {InstanceName} 的 Mod 基线，共 {CurrentList.Count} 个文件")
+        Return Saved
     End Function
 
     ''' <summary>
