@@ -1,8 +1,9 @@
 Imports System.Windows.Interop
+Imports System.Windows.Shapes
 Imports System.Windows.Threading
 
 ''' <summary>
-''' 分类颜色选择面板。点击色块直接应用，带选中描边和勾。
+''' 分类颜色选择面板，布局沿用 PCL 设置页的多列单选项。
 ''' </summary>
 Public Class MyModColorPicker
 
@@ -10,6 +11,7 @@ Public Class MyModColorPicker
     Private ReadOnly _Frame As New DispatcherFrame(True)
     Private _Closed As Boolean = False
     Public Property Result As String = Nothing
+    Private Property SelectedColor As String = Nothing
 
     Private Shared ReadOnly Palette As String() = {"#4C9AFF", "#3FB950", "#D29922", "#F85149", "#A371F7", "#39C5CF"}
     Private Shared ReadOnly PaletteNames As String() = {"蓝色", "绿色", "黄色", "红色", "紫色", "青色"}
@@ -17,7 +19,9 @@ Public Class MyModColorPicker
     Public Sub New(Title As String, Current As String)
         InitializeComponent()
         LabTitle.Text = Title
+        SelectedColor = Current
         BuildColors(Current)
+        RefreshPreview()
         AniStart(AaOpacity(Me, 1 - Opacity, 120, 40), "ModColorPicker " & Uuid)
     End Sub
 
@@ -38,65 +42,56 @@ Public Class MyModColorPicker
     Private Sub BuildColors(Current As String)
         For i = 0 To Palette.Length - 1
             Dim ColorValue As String = Palette(i)
-            Dim IsSelected As Boolean = String.Equals(ColorValue, Current, StringComparison.OrdinalIgnoreCase)
-            Dim ColorObject = New MyColor(ColorValue)
-
-            Dim Chip As New Border With {
-                .Width = 112, .Height = 88, .Margin = New Thickness(4, 2, 4, 2),
-                .CornerRadius = New CornerRadius(6), .Cursor = Cursors.Hand,
-                .BorderThickness = New Thickness(If(IsSelected, 1.5, 0)),
-                .BorderBrush = If(IsSelected, ColorObject, New MyColor(0, 0, 0, 0)),
-                .Background = If(IsSelected, New MyColor(16, ColorObject), New MyColor(0, 0, 0, 0))
+            Dim Radio As New MyRadioBox With {
+                .Text = PaletteNames(i),
+                .MinHeight = 30,
+                .Margin = New Thickness(4, 4, 4, 4),
+                .Checked = String.Equals(ColorValue, Current, StringComparison.OrdinalIgnoreCase)
             }
-            Dim ChipGrid As New Grid
-            ChipGrid.RowDefinitions.Add(New RowDefinition With {.Height = New GridLength(46)})
-            ChipGrid.RowDefinitions.Add(New RowDefinition With {.Height = GridLength.Auto})
-            ChipGrid.RowDefinitions.Add(New RowDefinition With {.Height = GridLength.Auto})
-
-            Dim Ring As New Border With {
-                .Width = 42, .Height = 42, .CornerRadius = New CornerRadius(21),
-                .BorderThickness = New Thickness(2),
-                .BorderBrush = ColorObject, .Background = ColorObject,
-                .HorizontalAlignment = HorizontalAlignment.Center, .VerticalAlignment = VerticalAlignment.Center
-            }
-            Dim Tick As New TextBlock With {
-                .Text = "✓", .FontSize = 19, .FontWeight = FontWeights.Bold,
-                .Foreground = New MyColor(255, 255, 255), .HorizontalAlignment = HorizontalAlignment.Center,
-                .VerticalAlignment = VerticalAlignment.Center,
-                .Visibility = If(IsSelected, Visibility.Visible, Visibility.Collapsed)
-            }
-            Dim TickGrid As New Grid
-            TickGrid.Children.Add(Ring)
-            TickGrid.Children.Add(Tick)
-            Grid.SetRow(TickGrid, 0)
-            ChipGrid.Children.Add(TickGrid)
-
-            Dim LabName As New TextBlock With {
-                .Text = PaletteNames(i), .FontSize = 12, .HorizontalAlignment = HorizontalAlignment.Center,
-                .Foreground = New MyColor("#303030")
-            }
-            Grid.SetRow(LabName, 1)
-            ChipGrid.Children.Add(LabName)
-            Dim LabHex As New TextBlock With {
-                .Text = ColorValue, .FontSize = 10, .Margin = New Thickness(0, 2, 0, 0),
-                .HorizontalAlignment = HorizontalAlignment.Center, .Foreground = New MyColor("#909090")
-            }
-            Grid.SetRow(LabHex, 2)
-            ChipGrid.Children.Add(LabHex)
-            Chip.Child = ChipGrid
-
-            AddHandler Chip.MouseLeftButtonUp, Sub(s As Object, e As MouseButtonEventArgs)
-                                                   e.Handled = True
-                                                   CloseWithResult(ColorValue)
-                                               End Sub
-            AddHandler Chip.MouseEnter, Sub()
-                                            If Not IsSelected Then Chip.Background = New MyColor(10, ColorObject)
-                                        End Sub
-            AddHandler Chip.MouseLeave, Sub()
-                                            If Not IsSelected Then Chip.Background = New MyColor(0, 0, 0, 0)
-                                        End Sub
-            PanColors.Children.Add(Chip)
+            TintRadio(Radio, ColorValue)
+            AddHandler Radio.Check, Sub(s As Object, e As RouteEventArgs)
+                                        SelectedColor = ColorValue
+                                        BtnConfirm.IsEnabled = True
+                                        RefreshPreview()
+                                    End Sub
+            PanColors.Children.Add(Radio)
         Next
+        BtnConfirm.IsEnabled = Not String.IsNullOrEmpty(SelectedColor)
+    End Sub
+
+    ''' <summary>
+    ''' 保留 PCL 单选圆圈的结构，只把圆圈换成分类颜色。
+    ''' </summary>
+    Private Sub TintRadio(Radio As MyRadioBox, ColorValue As String)
+        Dim ColorObject = New MyColor(ColorValue)
+        Dim ShapeBorder = TryCast(Radio.FindName("ShapeBorder"), Ellipse)
+        If ShapeBorder IsNot Nothing Then
+            ShapeBorder.Stroke = ColorObject
+            ShapeBorder.Fill = New MyColor(24, ColorObject)
+        End If
+        Dim ShapeDot = TryCast(Radio.FindName("ShapeDot"), Ellipse)
+        If ShapeDot IsNot Nothing Then ShapeDot.Fill = ColorObject
+    End Sub
+
+    ''' <summary>
+    ''' 选中颜色时，整张面板、标题线和预览条目一起变色。
+    ''' </summary>
+    Private Sub RefreshPreview()
+        If String.IsNullOrEmpty(SelectedColor) Then Return
+        Dim ColorObject = New MyColor(SelectedColor)
+        PanCard.Background = MyColor.Lerp(New MyColor("#FBFBFB"), ColorObject, 0.035)
+        ShapeLine.Fill = ColorObject
+        PanPreview.Background = MyColor.Lerp(New MyColor("#FFFFFF"), ColorObject, 0.14)
+        PreviewAccent.Background = ColorObject
+        PreviewRow1.Background = MyColor.Lerp(New MyColor("#FFFFFF"), ColorObject, 0.08)
+        PreviewRow2.Background = MyColor.Lerp(New MyColor("#FFFFFF"), ColorObject, 0.08)
+        PreviewDot1.Background = ColorObject
+        PreviewDot2.Background = ColorObject
+    End Sub
+
+    Private Sub BtnConfirm_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnConfirm.Click
+        If String.IsNullOrEmpty(SelectedColor) Then Return
+        CloseWithResult(SelectedColor)
     End Sub
 
     Private Sub BtnCancel_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnCancel.Click

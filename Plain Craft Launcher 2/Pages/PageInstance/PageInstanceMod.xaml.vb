@@ -317,6 +317,7 @@ Public Class PageInstanceMod
             .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
             .MinWidth = 185
         }
+        ApplyModMenuStyle(Menu)
         Dim Category = TryCast(Header.Tag, ModCategoryStore.ModCategoryInfo)
         If Category IsNot Nothing Then
             Dim BtnRename As New MyMenuItem With {.Header = "重命名...", .Icon = IconRename}
@@ -328,9 +329,12 @@ Public Class PageInstanceMod
             Menu.Items.Add(BtnRename)
             Menu.Items.Add(BtnColor)
             Menu.Items.Add(BtnDelete)
-            AddMenuSeparator(Menu)
         End If
-        Dim BtnRebuild As New MyMenuItem With {.Header = "重建基线...", .Icon = IconRefresh}
+        Dim BtnRebuild As New MyMenuItem With {
+            .Header = "重建基线...",
+            .Icon = IconRefresh,
+            .Margin = New Thickness(0, If(Category Is Nothing, 0, 4), 0, 0)
+        }
         AddHandler BtnRebuild.Click, Sub(s As Object, args As RoutedEventArgs) RebuildModBaseline()
         Dim BtnAutoTombstone As New MyMenuItem With {
             .Header = "自动记录手动删除",
@@ -354,10 +358,17 @@ Public Class PageInstanceMod
     Private Shared ReadOnly IconCheck As String = "F1 M 8,30L 20,42L 50,10L 56,16L 20,52L 2,36 Z"
     Private Shared ReadOnly IconMinus As String = "F1 M 8,28H 56V 36H 8 Z"
 
-    Private Sub AddMenuSeparator(Menu As ContextMenu)
-        Dim Line As New Border With {.Height = 1, .Margin = New Thickness(7, 3, 7, 3)}
-        Line.SetResourceReference(Border.BackgroundProperty, "ColorBrush6")
-        Menu.Items.Add(Line)
+    ''' <summary>
+    ''' 给 Mod 页的右键菜单套一个和卡片一致的圆角、阴影模板。
+    ''' </summary>
+    Private Sub ApplyModMenuStyle(Menu As ContextMenu)
+        Dim TemplateXml =
+            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='{x:Type ContextMenu}'>" &
+            "<Border Background='#FBFBFB' BorderBrush='{DynamicResource ColorBrush6}' BorderThickness='1' CornerRadius='7' Padding='4' Margin='0,0,6,6'>" &
+            "<Border.Effect><DropShadowEffect Color='{DynamicResource ColorObject1}' BlurRadius='14' ShadowDepth='3' Opacity='0.35'/></Border.Effect>" &
+            "<StackPanel IsItemsHost='True' KeyboardNavigation.DirectionalNavigation='Cycle'/>" &
+            "</Border></ControlTemplate>"
+        Menu.Template = CType(System.Windows.Markup.XamlReader.Parse(TemplateXml), ControlTemplate)
     End Sub
 
     ''' <summary>
@@ -432,25 +443,29 @@ Public Class PageInstanceMod
             .Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
             .MinWidth = 185
         }
+        ApplyModMenuStyle(Menu)
         Dim BtnInfo As New MyMenuItem With {.Header = "详情", .Icon = IconInfo}
         AddHandler BtnInfo.Click, Sub(s As Object, args As RoutedEventArgs) Info_Click(Item, EventArgs.Empty)
         Menu.Items.Add(BtnInfo)
-        AddMenuSeparator(Menu)
         Dim Meta = ModStore.GetMeta(Item.Entry.EnabledName)
+        Dim IsFirstMove As Boolean = True
         For Each Category As ModCategoryStore.ModCategoryInfo In ModStore.Categories.OrderBy(Function(c) c.Order)
             Dim TargetCategory = Category
             Dim BtnCategory As New MyMenuItem With {
                 .Header = $"移到：{Category.Name}",
                 .Icon = IconFolder,
+                .Margin = New Thickness(0, If(IsFirstMove, 4, 0), 0, 0),
                 .IsCheckable = True,
                 .IsChecked = Meta IsNot Nothing AndAlso Meta.Category = Category.Id
             }
+            IsFirstMove = False
             AddHandler BtnCategory.Click, Sub(s As Object, args As RoutedEventArgs) MoveModToCategory(Item, TargetCategory.Id)
             Menu.Items.Add(BtnCategory)
         Next
         Dim BtnUncategorized As New MyMenuItem With {
             .Header = "移到：未分类",
             .Icon = If(Meta Is Nothing OrElse String.IsNullOrEmpty(Meta.Category), IconCheck, IconMinus),
+            .Margin = New Thickness(0, If(IsFirstMove, 4, 0), 0, 0),
             .IsCheckable = True,
             .IsChecked = Meta Is Nothing OrElse String.IsNullOrEmpty(Meta.Category)
         }
