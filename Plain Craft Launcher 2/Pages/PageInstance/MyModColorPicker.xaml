@@ -1,0 +1,69 @@
+<Grid x:Class="MyModColorPicker"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="clr-namespace:PCL;assembly="
+      Background="#66000000" SnapsToDevicePixels="True" UseLayoutRounding="True"
+      Focusable="True" Opacity="0">
+    <Border x:Name="PanCard" Width="400" HorizontalAlignment="Center" VerticalAlignment="Center"
+            Background="#FBFBFB" CornerRadius="10" Padding="22" SnapsToDevicePixels="True">
+        <Border.Effect>
+            <DropShadowEffect Color="{DynamicResource ColorObject1}" BlurRadius="22" ShadowDepth="5"
+                              RenderingBias="Performance" Opacity="0.45" />
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="2" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="LabTitle" Grid.Row="0" FontSize="22" FontWeight="SemiBold"
+                       Foreground="{DynamicResource ColorBrush2}" Text="选择分类颜色" Margin="6,-2,0,9" />
+            <Rectangle x:Name="ShapeLine" Grid.Row="1" Height="2" Fill="{Binding Foreground, ElementName=LabTitle}" />
+            <TextBlock Grid.Row="2" Margin="6,12,6,0" FontSize="12" Foreground="{DynamicResource ColorBrushGray4}"
+                       Text="选一个颜色。标题、整组 Mod 和下方预览会一起变色。" TextWrapping="Wrap" />
+
+            <Border x:Name="PanPreview" Grid.Row="3" Margin="6,14,6,0" Padding="11,9" CornerRadius="7"
+                    Background="{DynamicResource ColorBrush7}" SnapsToDevicePixels="True">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="PreviewAccent" Grid.Column="0" Width="3" Height="14" CornerRadius="2"
+                                Margin="0,0,8,0" Background="{DynamicResource ColorBrush4}" />
+                        <TextBlock Grid.Column="1" Text="分类预览" FontSize="12" FontWeight="Bold"
+                                   Foreground="{DynamicResource ColorBrush1}" />
+                        <TextBlock Grid.Column="2" Text="(2)" FontSize="11" Foreground="{DynamicResource ColorBrushGray4}" />
+                    </Grid>
+                    <Border x:Name="PreviewRow1" Margin="0,8,0,0" Height="24" CornerRadius="4"
+                            Background="{DynamicResource ColorBrushHalfWhite}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
+                            <Border x:Name="PreviewDot1" Width="12" Height="12" CornerRadius="6"
+                                    Background="{DynamicResource ColorBrushGray4}" Margin="0,0,8,0" />
+                            <TextBlock Text="示例 Mod" FontSize="11" Foreground="{DynamicResource ColorBrush2}" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="PreviewRow2" Margin="0,4,0,0" Height="24" CornerRadius="4"
+                            Background="{DynamicResource ColorBrushHalfWhite}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
+                            <Border x:Name="PreviewDot2" Width="12" Height="12" CornerRadius="6"
+                                    Background="{DynamicResource ColorBrushGray4}" Margin="0,0,8,0" />
+                            <TextBlock Text="示例 Mod" FontSize="11" Foreground="{DynamicResource ColorBrush2}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <UniformGrid x:Name="PanColors" Grid.Row="4" Columns="3" Margin="2,12,2,0" MinHeight="72" />
+            <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <local:MyButton x:Name="BtnCancel" Text="取消" Padding="13,0" MinWidth="82" Height="32" ColorType="Normal" Margin="0,0,10,0" />
+                <local:MyButton x:Name="BtnConfirm" Text="确定" Padding="13,0" MinWidth="82" Height="32" ColorType="Highlight" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Grid>

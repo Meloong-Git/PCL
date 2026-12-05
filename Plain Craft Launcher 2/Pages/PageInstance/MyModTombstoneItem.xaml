@@ -1,0 +1,33 @@
+<Grid x:Class="MyModTombstoneItem"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="clr-namespace:PCL;assembly="
+      Height="44" Background="Transparent" SnapsToDevicePixels="True" UseLayoutRounding="False">
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="6" />
+        <ColumnDefinition Width="34" />
+        <ColumnDefinition Width="7" />
+        <ColumnDefinition Width="1*" />
+        <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+    <Border x:Name="PanBack" Grid.ColumnSpan="5" CornerRadius="3" Background="{DynamicResource ColorBrush7}"
+            Opacity="0.35" IsHitTestVisible="False" SnapsToDevicePixels="True" />
+    <Border Grid.Column="0" Width="3" HorizontalAlignment="Left" Margin="-1,9,0,9" CornerRadius="2"
+            Background="{DynamicResource ColorBrushGray4}" IsHitTestVisible="False" />
+    <Border Grid.Column="1" Width="34" Height="34" VerticalAlignment="Center" HorizontalAlignment="Right"
+            IsHitTestVisible="False" SnapsToDevicePixels="True" UseLayoutRounding="True">
+        <Border.Clip>
+            <RectangleGeometry Rect="0,0,34,34" RadiusX="6" RadiusY="6" />
+        </Border.Clip>
+        <local:MyImage x:Name="PathLogo" Opacity="0.35" RenderOptions.BitmapScalingMode="HighQuality"
+                       FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+    </Border>
+    <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,12,0" IsHitTestVisible="False">
+        <TextBlock x:Name="LabTitle" FontSize="14" TextTrimming="CharacterEllipsis"
+                   TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrushGray4}" />
+        <TextBlock x:Name="LabInfo" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource ColorBrushGray4}" Opacity="0.8" />
+    </StackPanel>
+    <local:MyButton x:Name="BtnRemove" Grid.Column="4" Height="28" MinWidth="108" Padding="10,0"
+                    Margin="0,0,4,0" VerticalAlignment="Center" Text="彻底删除记录" />
+</Grid>

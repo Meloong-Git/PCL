@@ -227,6 +227,16 @@
     <Compile Include="Pages\PageInstance\MyLocalModItem.xaml.vb">
       <DependentUpon>MyLocalModItem.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Pages\PageInstance\ModCategoryStore.vb" />
+    <Compile Include="Pages\PageInstance\MyModColorPicker.xaml.vb">
+      <DependentUpon>MyModColorPicker.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageInstance\MyModCategoryHeader.xaml.vb">
+      <DependentUpon>MyModCategoryHeader.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageInstance\MyModTombstoneItem.xaml.vb">
+      <DependentUpon>MyModTombstoneItem.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Modules\ModEvent.vb" />
     <Compile Include="Controls\MyExtraButton.xaml.vb">
       <DependentUpon>MyExtraButton.xaml</DependentUpon>
@@ -497,6 +507,18 @@
     </Compile>
 
     <Page Include="Pages\PageInstance\MyLocalModItem.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PageInstance\MyModCategoryHeader.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PageInstance\MyModColorPicker.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PageInstance\MyModTombstoneItem.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
