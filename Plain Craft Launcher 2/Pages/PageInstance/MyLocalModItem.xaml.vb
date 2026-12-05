@@ -134,7 +134,9 @@ Public Class MyLocalModItem
         '勾选所有范围中的项
         If SwipeStart = SwipeEnd Then Return
         For i = SwipeStart To SwipeEnd
-            Dim Item As MyLocalModItem = Elements(i)
+            'PanList 里现在还会放分组头，滑动时跳过它们。
+            Dim Item = TryCast(Elements(i), MyLocalModItem)
+            If Item Is Nothing Then Continue For
             Item.InitLate(Item, e)
             Item.Checked = SwipToState
         Next
