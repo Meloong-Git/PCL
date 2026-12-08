@@ -422,7 +422,8 @@ Public Class PageDownloadModify
                     ElseIf LoadingComponent Is LoadOptiFine Then
                         If SelectedOptiFine Is Nothing AndAlso LoadOptiFineGetError() Is Nothing Then
                             Dim Versions = DlOptiFineListLoader.Output.Value.Where(Function(v) v.Inherit = VanillaName AndAlso
-                                    (SelectedForge Is Nothing OrElse IsOptiFineSuitForForge(v, SelectedForge)))
+                                    (SelectedForge Is Nothing OrElse IsOptiFineSuitForForge(v, SelectedForge)) AndAlso
+                                    (SelectedNeoForge Is Nothing OrElse IsOptiFineSuitForNeoForge(v, SelectedNeoForge)))
                             SelectedOptiFine = If(Versions.FirstOrDefault(Function(v) v.InstanceName.AfterLast("-OptiFine_") = Version),
                                 Versions.OrderBy(Function(v) v.IsPreview).
                                     ThenByDescending(Function(v) v.DisplayName, Comparer(Of String).Create(AddressOf McUtils.CompareVersion)).FirstOrDefault())
@@ -438,6 +439,7 @@ Public Class PageDownloadModify
                     ElseIf LoadingComponent Is LoadNeoForge Then
                         If SelectedNeoForge Is Nothing AndAlso LoadNeoForgeGetError() Is Nothing Then
                             Dim Versions = DlNeoForgeListLoader.Output.Value.Where(Function(v) v.Inherit = VanillaName)
+                            If SelectedOptiFine IsNot Nothing Then Versions = Versions.Where(Function(v) IsOptiFineSuitForNeoForge(SelectedOptiFine, v))
                             SelectedNeoForge = If(Versions.FirstOrDefault(Function(v) v.VersionName = Version), Versions.FirstOrDefault())
                         End If
                     ElseIf LoadingComponent Is LoadLiteLoader Then
