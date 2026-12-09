@@ -132,7 +132,7 @@ Public Class PageDownloadModify
                 DlOptiFineListLoader.Output = DlOptiFineListBmclapiLoader.Output
             End If
             If SelectedOptiFine IsNot Nothing AndAlso String.IsNullOrEmpty(SelectedOptiFine.DisplayName) Then
-                SelectedOptiFine = DlOptiFineListLoader.Output.Value.FirstOrDefault(Function(v) v.FileName = SelectedOptiFine.FileName) OrElse SelectedOptiFine
+                SelectedOptiFine = If(DlOptiFineListLoader.Output.Value.FirstOrDefault(Function(v) v.FileName = SelectedOptiFine.FileName), SelectedOptiFine)
             End If
         ElseIf OptiFineVersion IsNot Nothing AndAlso OptiFineVersion <> "未知版本" Then
             SelectedOptiFine = DlOptiFineListLoader.Output.Value.FirstOrDefault(
