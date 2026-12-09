@@ -382,6 +382,10 @@ Public Module ModDownload
         ''' 需要的最低 Forge 版本。空字符串为无限制，Nothing 为不兼容，“28.1.56” 表示版本号，“1161” 表示版本号的最后一位。
         ''' </summary>
         Public RequiredForgeVersion As String
+        ''' <summary>
+        ''' 需要的最低 NeoForge 版本。
+        ''' </summary>
+        Public RequiredNeoForgeVersion As String
     End Class
 
     ''' <summary>
@@ -434,6 +438,7 @@ Public Module ModDownload
                     .Inherit = Name(i).ToString.Split(" ")(0),
                     .FileName = If(Name(i).ContainsIgnoreCase("pre"), "preview_", "") & "OptiFine_" & Name(i).Replace(" ", "_") & ".jar",
                     .RequiredForgeVersion = Forge(i).Replace("Forge ", "").Replace("#", "")}
+                SetRequiredNeoForgeVersion(Entry)
                 If Entry.RequiredForgeVersion.Contains("N/A") Then Entry.RequiredForgeVersion = Nothing
                 Entry.InstanceName = Entry.Inherit & "-OptiFine_" & Name(i).AfterFirst(" ").Replace(" ", "_")
                 Versions.Add(Entry)
@@ -461,6 +466,7 @@ Public Module ModDownload
                     .FileName = Token("filename").ToString,
                     .RequiredForgeVersion = If(Token("forge"), "").ToString.Replace("Forge ", "").Replace("#", "")
                 }
+                SetRequiredNeoForgeVersion(Entry)
                 If Entry.RequiredForgeVersion.Contains("N/A") Then Entry.RequiredForgeVersion = Nothing
                 Entry.InstanceName = Entry.Inherit & "-OptiFine_" & (Token("type").ToString & " " & Token("patch").ToString).Replace(".0 ", " ").Replace(" ", "_").Replace(Entry.Inherit & "_", "")
                 Versions.Add(Entry)
@@ -469,6 +475,16 @@ Public Module ModDownload
         Catch ex As Exception
             Throw New Exception("OptiFine BMCLAPI 版本列表解析失败（" & Json.ToString & "）", ex)
         End Try
+    End Sub
+
+    ''' <summary>
+    ''' 拆出 OptiFine 对 NeoForge 的兼容信息。
+    ''' </summary>
+    Private Sub SetRequiredNeoForgeVersion(Entry As DlOptiFineListEntry)
+        If Entry.RequiredForgeVersion.StartsWithF("Neo") Then
+            Entry.RequiredNeoForgeVersion = Entry.RequiredForgeVersion.AfterFirst("Neo")
+            Entry.RequiredForgeVersion = Nothing
+        End If
     End Sub
 
 #End Region

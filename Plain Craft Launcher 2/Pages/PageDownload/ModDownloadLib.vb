@@ -673,9 +673,9 @@ Retry:
                 .Title = Entry.DisplayName, .SnapsToDevicePixels = True, .Height = 42, .Type = MyListItem.CheckType.Clickable, .Tag = Entry,
                 .Info = If(Entry.IsPreview, "测试版", "正式版") &
                         If(Entry.ReleaseTime = "", "", "，发布于 " & Entry.ReleaseTime) &
-                        If(Entry.RequiredForgeVersion Is Nothing, "，不兼容 Forge 和 NeoForge",
-                            If(Entry.RequiredForgeVersion.StartsWithF("Neo"), "，仅兼容 NeoForge " & Entry.RequiredForgeVersion.AfterFirst("Neo"),
-                                If(Entry.RequiredForgeVersion = "", "", "，仅兼容 Forge " & Entry.RequiredForgeVersion))),
+                        If(Entry.RequiredForgeVersion IsNot Nothing, "，仅兼容 Forge " & Entry.RequiredForgeVersion, "") &
+                        If(Entry.RequiredNeoForgeVersion IsNot Nothing, "，仅兼容 NeoForge " & Entry.RequiredNeoForgeVersion, "") &
+                        If(Entry.RequiredForgeVersion Is Nothing AndAlso Entry.RequiredNeoForgeVersion Is Nothing, "，不兼容 Forge 和 NeoForge", ""),
                 .Logo = PathImage & "Blocks/GrassPath.png"
             }
             AddHandler NewItem.Click, OnClick
