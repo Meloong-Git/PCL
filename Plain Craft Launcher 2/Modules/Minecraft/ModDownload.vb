@@ -383,7 +383,7 @@ Public Module ModDownload
         ''' </summary>
         Public RequiredForgeVersion As String
         ''' <summary>
-        ''' 需要的最低 NeoForge 版本。
+        ''' 需要的 NeoForge 版本。空字符串为无限制，Nothing 为不兼容，“21.1.0” 表示版本号，“118” 表示 #118 版本号最后一段。
         ''' </summary>
         Public RequiredNeoForgeVersion As String
     End Class
@@ -436,10 +436,8 @@ Public Module ModDownload
                     .ReleaseTime = {ReleaseTime(i).Split(".")(2), ReleaseTime(i).Split(".")(1), ReleaseTime(i).Split(".")(0)}.Join("/"c),
                     .IsPreview = Name(i).ContainsIgnoreCase("pre"),
                     .Inherit = Name(i).ToString.Split(" ")(0),
-                    .FileName = If(Name(i).ContainsIgnoreCase("pre"), "preview_", "") & "OptiFine_" & Name(i).Replace(" ", "_") & ".jar",
-                    .RequiredForgeVersion = Forge(i).Replace("Forge ", "").Replace("#", "")}
-                SetRequiredNeoForgeVersion(Entry)
-                If Entry.RequiredForgeVersion.Contains("N/A") Then Entry.RequiredForgeVersion = Nothing
+                    .FileName = If(Name(i).ContainsIgnoreCase("pre"), "preview_", "") & "OptiFine_" & Name(i).Replace(" ", "_") & ".jar"}
+                SetOptiFineRequiredVersion(Entry, Forge(i))
                 Entry.InstanceName = Entry.Inherit & "-OptiFine_" & Name(i).AfterFirst(" ").Replace(" ", "_")
                 Versions.Add(Entry)
             Next
@@ -463,11 +461,9 @@ Public Module ModDownload
                     .ReleaseTime = "",
                     .IsPreview = Token("patch").ToString.ContainsIgnoreCase("pre"),
                     .Inherit = Token("mcversion").ToString,
-                    .FileName = Token("filename").ToString,
-                    .RequiredForgeVersion = If(Token("forge"), "").ToString.Replace("Forge ", "").Replace("#", "")
+                    .FileName = Token("filename").ToString
                 }
-                SetRequiredNeoForgeVersion(Entry)
-                If Entry.RequiredForgeVersion.Contains("N/A") Then Entry.RequiredForgeVersion = Nothing
+                SetOptiFineRequiredVersion(Entry, If(Token("forge"), "").ToString)
                 Entry.InstanceName = Entry.Inherit & "-OptiFine_" & (Token("type").ToString & " " & Token("patch").ToString).Replace(".0 ", " ").Replace(" ", "_").Replace(Entry.Inherit & "_", "")
                 Versions.Add(Entry)
             Next
@@ -477,10 +473,14 @@ Public Module ModDownload
         End Try
     End Sub
 
-    Private Sub SetRequiredNeoForgeVersion(Entry As DlOptiFineListEntry)
-        If Entry.RequiredForgeVersion.StartsWithF("Neo") Then
-            Entry.RequiredNeoForgeVersion = Entry.RequiredForgeVersion.AfterFirst("Neo")
+    Private Sub SetOptiFineRequiredVersion(Entry As DlOptiFineListEntry, Raw As String)
+        Raw = If(Raw, "").Trim()
+        If Raw.StartsWithF("NeoForge") Then
+            Entry.RequiredNeoForgeVersion = Raw.AfterFirst("NeoForge").TrimStart("#", " ")
+        ElseIf Raw.Contains("N/A") Then
             Entry.RequiredForgeVersion = Nothing
+        Else
+            Entry.RequiredForgeVersion = Raw.AfterFirst("Forge").TrimStart("#", " ")
         End If
     End Sub
 

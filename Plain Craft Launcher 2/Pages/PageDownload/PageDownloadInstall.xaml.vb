@@ -623,7 +623,12 @@ Public Class PageDownloadInstall
     Public Shared Function IsOptiFineSuitForNeoForge(OptiFine As DlOptiFineListEntry, NeoForge As DlNeoForgeListEntry) As Boolean
         If NeoForge.Inherit <> OptiFine.Inherit Then Return False '不是同一个大版本
         If OptiFine.RequiredNeoForgeVersion Is Nothing Then Return False '不兼容 NeoForge
-        Return McUtils.CompareVersion(NeoForge.Version.ToString, OptiFine.RequiredNeoForgeVersion) = 0
+        If String.IsNullOrWhiteSpace(OptiFine.RequiredNeoForgeVersion) Then Return True
+        If OptiFine.RequiredNeoForgeVersion.Contains(".") Then
+            Return McUtils.CompareVersion(NeoForge.VersionName, OptiFine.RequiredNeoForgeVersion) = 0
+        Else
+            Return NeoForge.VersionName.BeforeFirst("-").Split("."c).Last = OptiFine.RequiredNeoForgeVersion
+        End If
     End Function
 
     '限制展开
@@ -823,9 +828,7 @@ Public Class PageDownloadInstall
     ''' 获取 NeoForge 的加载异常信息。若正常则返回 Nothing。
     ''' </summary>
     Public Function LoadNeoForgeGetError() As String
-        If SelectedOptiFine IsNot Nothing Then
-            If SelectedOptiFine.RequiredNeoForgeVersion Is Nothing Then Return "与 OptiFine 不兼容"
-        End If
+        If SelectedOptiFine IsNot Nothing AndAlso SelectedOptiFine.RequiredNeoForgeVersion Is Nothing Then Return "与 OptiFine 不兼容"
         If SelectedForge IsNot Nothing Then Return "与 Forge 不兼容"
         If SelectedFabric IsNot Nothing Then Return "与 Fabric 不兼容"
         '检查 Loader
@@ -836,7 +839,7 @@ Public Class PageDownloadInstall
 
     '限制展开
     Private Sub CardNeoForge_PreviewSwap(sender As Object, e As RouteEventArgs) Handles CardNeoForge.PreviewSwap
-        If LoadNeoForgeGetError() IsNot Nothing OrElse (SelectedForge IsNot Nothing AndAlso SelectedNeoForge Is Nothing) Then e.Handled = True
+        If LoadNeoForgeGetError() IsNot Nothing Then e.Handled = True
     End Sub
 
     ''' <summary>
@@ -849,9 +852,9 @@ Public Class PageDownloadInstall
             Dim Versions = DlNeoForgeListLoader.Output.Value.Where(Function(v) v.Inherit = VanillaName)
             If SelectedOptiFine IsNot Nothing Then Versions = Versions.Where(Function(v) IsOptiFineSuitForNeoForge(SelectedOptiFine, v))
             Versions = Versions.ToList
-            If Not Versions.Any() Then Return
             '可视化
             PanNeoForge.Children.Clear()
+            If Not Versions.Any() Then Return
             NeoForgeDownloadListItemPreload(PanNeoForge, Versions, AddressOf NeoForge_Selected, False)
             For Each Version In Versions
                 PanNeoForge.Children.Add(NeoForgeDownloadListItem(Version, AddressOf NeoForge_Selected, False))
