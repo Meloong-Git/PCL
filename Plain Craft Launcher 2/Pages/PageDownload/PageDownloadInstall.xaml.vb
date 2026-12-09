@@ -589,21 +589,24 @@ Public Class PageDownloadInstall
         If GetLoaderError(LoadOptiFine) IsNot Nothing Then Return GetLoaderError(LoadOptiFine)
         '检查 Forge 版本
         Dim HasAny As Boolean = False
-        Dim HasRequiredVersion As Boolean = False
+        Dim HasForge As Boolean = False
+        Dim HasNeoOnly As Boolean = False
         For Each OptiFineVersion As DlOptiFineListEntry In DlOptiFineListLoader.Output.Value
             If Not OptiFineVersion.DisplayName.StartsWithF(VanillaName & " ") Then Continue For '不是同一个大版本
             HasAny = True
             If SelectedForge Is Nothing Then Return Nothing '未选择 Forge
             If IsOptiFineSuitForForge(OptiFineVersion, SelectedForge) Then Return Nothing '该版本可用
-            If OptiFineVersion.RequiredForgeVersion IsNot Nothing Then HasRequiredVersion = True
+            Dim Required As String = OptiFineVersion.RequiredForgeVersion
+            If Required IsNot Nothing AndAlso Required.StartsWithF("Neo") Then
+                HasNeoOnly = True
+            ElseIf Required IsNot Nothing Then
+                HasForge = True
+            End If
         Next
-        If Not HasAny Then
-            Return "无"
-        ElseIf HasRequiredVersion Then
-            Return "仅兼容特定版本的 Forge"
-        Else
-            Return "与 Forge 不兼容"
-        End If
+        If Not HasAny Then Return "无"
+        If HasForge Then Return "仅兼容特定版本的 Forge"
+        If HasNeoOnly Then Return "仅兼容特定版本的 NeoForge"
+        Return "不兼容 Forge 和 NeoForge"
     End Function
 
     '检查某个 OptiFine 是否与某个 Forge 兼容
