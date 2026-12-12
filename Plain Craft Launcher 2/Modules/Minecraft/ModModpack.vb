@@ -75,6 +75,9 @@ Public Module ModModpack
                     If PathSplits(1) = "modpack.json" Then PackType = 1 : Exit Try 'HMCL 整合包
                     If PathSplits(1) = "modpack.zip" OrElse PathSplits(1) = "modpack.mrpack" Then PackType = 9 : Exit Try '带启动器的压缩包
                 Next
+                '含有 exe 且包含 mrpack 的压缩包，也按带启动器的压缩包处理
+                If PackType = -1 AndAlso ArchiveHasExe(Archive) AndAlso
+                    Archive.Entries.Any(Function(Entry) Entry.FullName.EndsWithF(".mrpack", True)) Then PackType = 9
             Catch ex As Exception
                 If ex.GetDisplay(True).Contains("Error.WinIOError") Then
                     Throw New Exception("打开整合包文件失败", ex)
@@ -129,7 +132,13 @@ Public Module ModModpack
         '复制文件
         If DirectoryUtils.Exists(OverridesFolder) Then
             Logger.Info($"处理整合包覆写文件夹：{OverridesFolder} → {VersionFolder}")
-            DirectoryUtils.Copy(OverridesFolder, VersionFolder)
+            Dim Files As List(Of String) = DirectoryUtils.EnumerateFiles(OverridesFolder, True).ToList()
+            For i = 0 To Files.Count - 1
+                Dim TargetPath As String = VersionFolder & Files(i).Replace(OverridesFolder, "")
+                DirectoryUtils.Create(IO.Path.GetDirectoryName(TargetPath))
+                FileUtils.Copy(Files(i), TargetPath)
+                If Files.Count > 0 Then Loader.Progress = i / Files.Count * 0.9
+            Next
         Else
             Logger.Info($"整合包中没有覆写文件夹：{OverridesFolder}")
         End If
@@ -146,6 +155,7 @@ Public Module ModModpack
             WriteIni(VersionIni, "VersionArgumentIndieV2", True)
         End If
         IniClearCache(VersionIni) '重置缓存，避免被安装过程中写入的 ini 覆盖
+        Loader.Progress = 1
     End Sub
     ''' <summary>
     ''' 弹窗提示整合包中存在不兼容的加载器。
@@ -205,14 +215,14 @@ Public Module ModModpack
         '解压
         Dim InstallTemp As String = RequestTaskTempFolder()
         Dim InstallLoaders As New List(Of LoaderBase)
+        Dim OverridesFolder As String = ""
         Dim OverrideHome As String = If(Json("overrides"), "")
         If OverrideHome <> "" Then
-            Dim OverridesFolder As String = InstallTemp & ArchiveBaseFolder & If(OverrideHome = "." OrElse OverrideHome = "./", "", OverrideHome) '#5613
+            OverridesFolder = InstallTemp & ArchiveBaseFolder & If(OverrideHome = "." OrElse OverrideHome = "./", "", OverrideHome) '#5613
             If Not PathUtils.IsParentOf(InstallTemp, OverridesFolder) Then Throw New Exception("整合包的 overrides 路径超出了解压目录，请向整合包作者反馈此问题！")
             InstallLoaders.Add(New LoaderTask(Of String, Integer)("解压整合包文件",
             Sub(Task As LoaderTask(Of String, Integer))
                 ExtractModpackFiles(InstallTemp, FileAddress, Task.CreateCancellationToken(), Task.CreateSyncProgressProvider(ToPercentage:=0.6))
-                CopyOverrideDirectory(OverridesFolder, VersionFolder, Task)
             End Sub) With {
             .ProgressWeight = FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 6, .Block = False}) '每 6M 需要 1s
         End If
@@ -346,6 +356,11 @@ Public Module ModModpack
                 FileUtils.Delete(FileAddress)
             End If
         End Sub) With {.ProgressWeight = 0.1, .Show = False})
+        Loaders.Add(New LoaderTask(Of String, String)("覆盖整合包自定义文件",
+        Sub(Task As LoaderTask(Of String, String))
+            '最后覆盖自定义文件，避免被之后下载的文件盖掉
+            If OverridesFolder <> "" Then CopyOverrideDirectory(OverridesFolder, VersionFolder, Task)
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
         Dim LoaderName As String = "CurseForge 整合包安装：" & InstanceName & " "
@@ -408,8 +423,6 @@ Public Module ModModpack
         InstallLoaders.Add(New LoaderTask(Of String, Integer)("解压整合包文件",
         Sub(Task As LoaderTask(Of String, Integer))
             ExtractModpackFiles(InstallTemp, FileAddress, Task.CreateCancellationToken(), Task.CreateSyncProgressProvider(ToPercentage:=0.5))
-            CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "overrides", VersionFolder, Task)
-            CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "client-overrides", VersionFolder, Task)
         End Sub) With {.ProgressWeight = FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 6, .Block = False}) '每 6M 需要 1s
         '获取下载文件列表
         Dim FileList As New List(Of NetFile)
@@ -474,6 +487,12 @@ Public Module ModModpack
                 FileUtils.Delete(FileAddress)
             End If
         End Sub) With {.ProgressWeight = 0.1, .Show = False})
+        Loaders.Add(New LoaderTask(Of String, String)("覆盖整合包自定义文件",
+        Sub(Task As LoaderTask(Of String, String))
+            '最后覆盖自定义文件，避免被之后下载的文件盖掉
+            CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "overrides", VersionFolder, Task)
+            CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "client-overrides", VersionFolder, Task)
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
         Dim LoaderName As String = $"Modrinth 整合包安装：{InstanceName} "
@@ -512,7 +531,6 @@ Public Module ModModpack
         InstallLoaders.Add(New LoaderTask(Of String, Integer)("解压整合包文件",
         Sub(Task As LoaderTask(Of String, Integer))
             ExtractModpackFiles(InstallTemp, FileAddress, Task.CreateCancellationToken(), Task.CreateSyncProgressProvider(ToPercentage:=0.6))
-            CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "minecraft", VersionFolder, Task)
         End Sub) With {.ProgressWeight = FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 6, .Block = False}) '每 6M 需要 1s
         '构造游戏本体安装加载器
         If Json("gameVersion") Is Nothing Then Throw New Exception("该 HMCL 整合包未提供游戏版本信息，无法安装！")
@@ -525,6 +543,12 @@ Public Module ModModpack
             New LoaderCombo(Of String)("整合包安装", InstallLoaders) With {.Show = False, .Block = False, .ProgressWeight = InstallLoaders.Sum(Function(l) l.ProgressWeight)},
             New LoaderCombo(Of String)("游戏安装", MergeLoaders) With {.Show = False, .ProgressWeight = MergeLoaders.Sum(Function(l) l.ProgressWeight)}
         }
+        '最后覆盖自定义文件，避免被之后安装的文件盖掉
+        Loaders.Add(New LoaderTask(Of String, String)("覆盖整合包自定义文件",
+        Sub(Task As LoaderTask(Of String, String))
+            CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "minecraft", VersionFolder, Task)
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
+
         '重复任务检查
         Dim LoaderName As String = "HMCL 整合包安装：" & InstanceName & " "
         If LoaderTaskbar.Any(Function(l) l.Name = LoaderName) Then
@@ -563,14 +587,6 @@ Public Module ModModpack
         InstallLoaders.Add(New LoaderTask(Of String, Integer)("解压整合包文件",
         Sub(Task As LoaderTask(Of String, Integer))
             ExtractModpackFiles(InstallTemp, FileAddress, Task.CreateCancellationToken(), Task.CreateSyncProgressProvider(ToPercentage:=0.55))
-            'Prism 优先使用 minecraft/ 而非 .minecraft/（#9272）
-            Dim MmcGameRoot As String
-            If DirectoryUtils.Exists(InstallTemp & ArchiveBaseFolder & ".minecraft") AndAlso Not DirectoryUtils.Exists(InstallTemp & ArchiveBaseFolder & "minecraft") Then
-                MmcGameRoot = InstallTemp & ArchiveBaseFolder & ".minecraft"
-            Else
-                MmcGameRoot = InstallTemp & ArchiveBaseFolder & "minecraft"
-            End If
-            CopyOverrideDirectory(MmcGameRoot, VersionFolder, Task)
             '读取 MMC 设置文件（#2655）
             Try
                 Dim MmcSetupFile As String = InstallTemp & ArchiveBaseFolder & "instance.cfg"
@@ -658,6 +674,19 @@ Public Module ModModpack
         Loaders.Add(New LoaderCombo(Of String)("整合包安装", InstallLoaders) With {.Show = False, .Block = False, .ProgressWeight = InstallLoaders.Sum(Function(l) l.ProgressWeight)})
         Loaders.Add(New LoaderCombo(Of String)("游戏安装", MergeLoaders) With {.Show = False, .ProgressWeight = MergeLoaders.Sum(Function(l) l.ProgressWeight)})
 
+        '最后覆盖自定义文件，避免被之后安装的文件盖掉
+        Loaders.Add(New LoaderTask(Of String, String)("覆盖整合包自定义文件",
+        Sub(Task As LoaderTask(Of String, String))
+            'Prism 优先使用 minecraft/ 而非 .minecraft/（#9272）
+            Dim MmcGameRoot As String
+            If DirectoryUtils.Exists(InstallTemp & ArchiveBaseFolder & ".minecraft") AndAlso Not DirectoryUtils.Exists(InstallTemp & ArchiveBaseFolder & "minecraft") Then
+                MmcGameRoot = InstallTemp & ArchiveBaseFolder & ".minecraft"
+            Else
+                MmcGameRoot = InstallTemp & ArchiveBaseFolder & "minecraft"
+            End If
+            CopyOverrideDirectory(MmcGameRoot, VersionFolder, Task)
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
+
         '重复任务检查
         Dim LoaderName As String = "MMC 整合包安装：" & InstanceName & " "
         If LoaderTaskbar.Any(Function(l) l.Name = LoaderName) Then
@@ -700,13 +729,6 @@ Public Module ModModpack
         InstallLoaders.Add(New LoaderTask(Of String, Integer)("解压整合包文件",
         Sub(Task As LoaderTask(Of String, Integer))
             ExtractModpackFiles(InstallTemp, FileAddress, Task.CreateCancellationToken(), Task.CreateSyncProgressProvider(ToPercentage:=0.6))
-            CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "overrides", VersionFolder, Task)
-            'JVM 参数
-            If Json("launchInfo") IsNot Nothing Then
-                Dim LaunchInfo As JObject = Json("launchInfo")
-                If LaunchInfo.ContainsKey("javaArgument") Then WriteIni(SetupFile, "VersionAdvanceJvm", String.Join(" ", LaunchInfo("javaArgument")))
-                If LaunchInfo.ContainsKey("launchArgument") Then WriteIni(SetupFile, "VersionAdvanceGame", String.Join(" ", LaunchInfo("launchArgument")))
-            End If
         End Sub) With {.ProgressWeight = FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 6, .Block = False}) '每 6M 需要 1s
         '构造加载器
         If Json("addons") Is Nothing Then Throw New Exception("该 MCBBS 整合包未提供游戏版本附加信息，无法安装！")
@@ -744,6 +766,18 @@ Public Module ModModpack
         Loaders.Add(New LoaderCombo(Of String)("整合包安装", InstallLoaders) With {.Show = False, .Block = False, .ProgressWeight = InstallLoaders.Sum(Function(l) l.ProgressWeight)})
         Loaders.Add(New LoaderCombo(Of String)("游戏安装", MergeLoaders) With {.Show = False, .ProgressWeight = MergeLoaders.Sum(Function(l) l.ProgressWeight)})
 
+        '最后覆盖自定义文件，避免被之后安装的文件盖掉
+        Loaders.Add(New LoaderTask(Of String, String)("覆盖整合包自定义文件",
+        Sub(Task As LoaderTask(Of String, String))
+            CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "overrides", VersionFolder, Task)
+            'JVM 参数
+            If Json("launchInfo") IsNot Nothing Then
+                Dim LaunchInfo As JObject = Json("launchInfo")
+                If LaunchInfo.ContainsKey("javaArgument") Then WriteIni(SetupFile, "VersionAdvanceJvm", String.Join(" ", LaunchInfo("javaArgument")))
+                If LaunchInfo.ContainsKey("launchArgument") Then WriteIni(SetupFile, "VersionAdvanceGame", String.Join(" ", LaunchInfo("launchArgument")))
+            End If
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
+
         '重复任务检查
         Dim LoaderName As String = "MCBBS 整合包安装：" & InstanceName & " "
         If LoaderTaskbar.Any(Function(l) l.Name = LoaderName) Then
@@ -760,65 +794,86 @@ Public Module ModModpack
         Return Loader
     End Function
 
-    '带启动器的压缩包
-    Private Function InstallPackLauncherPack(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String) As LoaderCombo(Of String)
-        '获取解压路径
-        MyMsgBox("接下来请选择一个空文件夹，它会被安装到这个文件夹里。", "安装", "继续", ForceWait:=True)
-        Dim TargetFolder As String = Dialogs.SelectFolder("选择安装目标（必须是一个空文件夹）", False).FirstOrDefault
-        If TargetFolder Is Nothing Then Throw New OperationCanceledException
-        If Not DirectoryUtils.IsEmpty(TargetFolder) Then Hint("请选择一个空文件夹作为安装目标！", HintType.Red) : Throw New OperationCanceledException
-        '解压
-        Dim Loader As New LoaderCombo(Of String)("解压压缩包", {
-            New LoaderTask(Of String, Integer)("解压压缩包",
-            Sub(Task As LoaderTask(Of String, Integer))
-                ExtractModpackFiles(TargetFolder, FileAddress, Task.CreateCancellationToken(), Task.CreateSyncProgressProvider(ToPercentage:=0.9))
-                OpenExplorer(TargetFolder)
-                Thread.Sleep(400) '避免文件争用
-                '查找解压后的 exe 文件
-                Dim Launcher As String = Nothing
-                For Each ExeFile In DirectoryUtils.EnumerateFiles(TargetFolder, searchPattern:="*.exe")
-                    Dim Info = FileVersionInfo.GetVersionInfo(ExeFile)
-                    Logger.Info($"文件 {ExeFile} 的产品名标识为 {Info.ProductName}")
-                    If Info.ProductName = "Plain Craft Launcher" Then
-                        Launcher = ExeFile
-                        Logger.Info($"发现整合包附带的 PCL 启动器：{ExeFile}")
-                    ElseIf (Info.ProductName.ContainsIgnoreCase("Launcher") OrElse Info.ProductName.Contains("启动")) AndAlso
-                        Not Info.ProductName = "Plain Craft Launcher Admin Manager" Then
-                        If Launcher Is Nothing Then
-                            Launcher = ExeFile
-                            Logger.Info($"发现整合包附带的疑似第三方启动器：{ExeFile}")
-                        End If
+    '压缩包内是否包含 exe
+    Private Function ArchiveHasExe(Archive As ZipArchive) As Boolean
+        Return Archive.Entries.Any(Function(Entry) Entry.FullName.EndsWithF(".exe", True))
+    End Function
+
+    ''' <summary>
+    ''' 将带启动器的压缩包内、除内部整合包与启动器程序以外的自定义文件，覆盖到已安装的版本目录。
+    ''' 以内部整合包所在目录作为这些文件的相对根目录。
+    ''' </summary>
+    Private Sub OverlayLauncherPackFiles(FileAddress As String, InnerEntryName As String, VersionFolder As String)
+        VersionFolder = PathUtils.AddSlashSuffix(VersionFolder)
+        Dim InnerEntryPath As String = InnerEntryName.Replace("\", "/")
+        Dim BaseFolder As String = InnerEntryPath.Substring(0, InnerEntryPath.Length - PathUtils.GetLastPart(InnerEntryPath).Length) '形如 "整合包/"，根目录时为空
+        Try
+            Dim Count As Integer = 0
+            Using Archive = FileUtils.OpenZip(FileAddress)
+                For Each Entry In Archive.Entries
+                    Dim EntryName As String = Entry.FullName.Replace("\", "/")
+                    If EntryName.EndsWithF("/") Then Continue For '文件夹
+                    If EntryName.Equals(InnerEntryPath, StringComparison.OrdinalIgnoreCase) Then Continue For '内部整合包本身
+                    If EntryName.EndsWithF(".exe", True) OrElse EntryName.EndsWithF(".mrpack", True) Then Continue For '启动器程序与其它整合包文件
+                    If BaseFolder <> "" AndAlso Not EntryName.StartsWithF(BaseFolder, True) Then Continue For '内部整合包目录之外的文件，视为启动器本体
+                    Dim RelativePath As String = EntryName.Substring(BaseFolder.Length)
+                    If RelativePath = "" Then Continue For
+                    Dim TargetPath As String = IO.Path.Combine(VersionFolder, RelativePath.Replace("/", "\"))
+                    If Not PathUtils.IsParentOf(VersionFolder, TargetPath) Then
+                        Logger.Warn($"跳过路径超出安装目录的整合包文件：{EntryName}")
+                        Continue For
                     End If
+                    DirectoryUtils.Create(IO.Path.GetDirectoryName(TargetPath))
+                    Using Source = Entry.Open()
+                        Using Target = IO.File.Create(TargetPath)
+                            Source.CopyTo(Target)
+                        End Using
+                    End Using
+                    Count += 1
+                    Logger.Info($"覆盖整合包自定义文件：{EntryName} → {TargetPath}")
                 Next
-                Task.Progress = 0.95
-                '尝试使用附带的启动器打开
-                If Launcher IsNot Nothing Then
-                    Logger.Info($"找到压缩包中附带的启动器：{Launcher}")
-                    If MyMsgBox($"整合包里似乎自带了启动器，是否换用它继续安装？{vbCrLf}即将打开：{Launcher}", "换用整合包启动器？", "换用", "不换用") = 1 Then
-                        StartProcess(Launcher, "--wait") '要求等待已有的 PCL 退出
-                        Logger.Info("为换用整合包中的启动器启动，强制结束程序")
-                        FrmMain.EndProgram(False)
-                        Return
-                    End If
-                Else
-                    Logger.Info("未找到压缩包中附带的启动器")
-                End If
-                '加入文件夹列表
-                Dim InstanceName As String = PathUtils.GetLastPart(TargetFolder)
-                DirectoryUtils.Create(TargetFolder & ".minecraft\")
-                PageSelectLeft.AddFolder(
-                    TargetFolder & ".minecraft\" & ArchiveBaseFolder.Replace("/", "\").TrimStart("\"), '格式例如：包裹文件夹\.minecraft\（最短为空字符串）
-                    InstanceName, False)
-                '调用 modpack 文件进行安装
-                Dim ModpackFile = DirectoryUtils.EnumerateFiles(TargetFolder, True, "modpack.*").First
-                Logger.Info($"调用 modpack 文件继续安装：{ModpackFile}")
-                ModpackInstall(ModpackFile)
-            End Sub)
-        })
-        Loader.Start(TargetFolder)
-        LoaderTaskbarAdd(Loader)
-        FrmMain.BtnExtraDownload.ShowRefresh()
-        FrmMain.BtnExtraDownload.Ribble()
+            End Using
+            Logger.Info($"已覆盖整合包中的自定义文件：{Count} 个 → {VersionFolder}")
+        Catch ex As Exception
+            Logger.Warn(ex, "覆盖整合包中的自定义文件失败")
+        End Try
+    End Sub
+
+    '带启动器的压缩包：提取内部的整合包文件，直接走普通整合包安装
+    Private Function InstallPackLauncherPack(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String) As LoaderCombo(Of String)
+        '定位内部的整合包文件
+        Dim InnerEntry As ZipArchiveEntry = Archive.Entries.FirstOrDefault(
+            Function(Entry) PathUtils.GetLastPart(Entry.FullName).Equals("modpack.mrpack", StringComparison.OrdinalIgnoreCase) OrElse
+                             PathUtils.GetLastPart(Entry.FullName).Equals("modpack.zip", StringComparison.OrdinalIgnoreCase))
+        If InnerEntry Is Nothing Then
+            InnerEntry = Archive.Entries.FirstOrDefault(Function(Entry) Entry.FullName.EndsWithF(".mrpack", True))
+        End If
+        If InnerEntry Is Nothing Then Throw New Exception("压缩包中未找到可安装的整合包文件（modpack.mrpack 或 modpack.zip）")
+        '提取到临时目录
+        Dim TempFolder As String = PathUtils.AddSlashSuffix(Path.Combine(PathTemp, "ModpackInstall", Guid.NewGuid().ToString("N")))
+        DirectoryUtils.Create(TempFolder)
+        Dim InnerFile As String = TempFolder & PathUtils.GetLastPart(InnerEntry.FullName)
+        Logger.Info($"从压缩包中提取整合包文件：{InnerEntry.FullName} → {InnerFile}")
+        Using Source = InnerEntry.Open()
+            Using Target = IO.File.Create(InnerFile)
+                Source.CopyTo(Target)
+            End Using
+        End Using
+        '走普通整合包安装流程
+        Dim Loader As LoaderCombo(Of String) = ModpackInstall(InnerFile)
+        '安装结束后，把压缩包内其余的自定义文件覆盖到安装目录
+        Dim InnerEntryName As String = InnerEntry.FullName
+        Dim VersionFolder As String = Loader.Input
+        If String.IsNullOrEmpty(VersionFolder) Then
+            Logger.Warn("未能确定整合包的安装目录，跳过覆盖压缩包中的自定义文件")
+        Else
+            AddHandler Loader.OnStateChangedThread,
+                Sub(L As LoaderBase, NewState As LoadState, OldState As LoadState)
+                    If NewState <> LoadState.Finished Then Return
+                    RunInThread(Sub() OverlayLauncherPackFiles(FileAddress, InnerEntryName, VersionFolder))
+                End Sub
+            Loader.HasOnStateChangedThread = True
+        End If
         Return Loader
     End Function
 
