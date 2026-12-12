@@ -132,7 +132,13 @@ Public Module ModModpack
         '复制文件
         If DirectoryUtils.Exists(OverridesFolder) Then
             Logger.Info($"处理整合包覆写文件夹：{OverridesFolder} → {VersionFolder}")
-            DirectoryUtils.Copy(OverridesFolder, VersionFolder)
+            Dim Files As List(Of String) = DirectoryUtils.EnumerateFiles(OverridesFolder, True).ToList()
+            For i = 0 To Files.Count - 1
+                Dim TargetPath As String = VersionFolder & Files(i).Replace(OverridesFolder, "")
+                DirectoryUtils.Create(IO.Path.GetDirectoryName(TargetPath))
+                FileUtils.Copy(Files(i), TargetPath)
+                If Files.Count > 0 Then Loader.Progress = i / Files.Count * 0.9
+            Next
         Else
             Logger.Info($"整合包中没有覆写文件夹：{OverridesFolder}")
         End If
@@ -149,6 +155,7 @@ Public Module ModModpack
             WriteIni(VersionIni, "VersionArgumentIndieV2", True)
         End If
         IniClearCache(VersionIni) '重置缓存，避免被安装过程中写入的 ini 覆盖
+        Loader.Progress = 1
     End Sub
     ''' <summary>
     ''' 弹窗提示整合包中存在不兼容的加载器。
@@ -353,7 +360,7 @@ Public Module ModModpack
         Sub(Task As LoaderTask(Of String, String))
             '最后覆盖自定义文件，避免被之后下载的文件盖掉
             If OverridesFolder <> "" Then CopyOverrideDirectory(OverridesFolder, VersionFolder, Task)
-        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = False})
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
         Dim LoaderName As String = "CurseForge 整合包安装：" & InstanceName & " "
@@ -485,7 +492,7 @@ Public Module ModModpack
             '最后覆盖自定义文件，避免被之后下载的文件盖掉
             CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "overrides", VersionFolder, Task)
             CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "client-overrides", VersionFolder, Task)
-        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = False})
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
         Dim LoaderName As String = $"Modrinth 整合包安装：{InstanceName} "
@@ -540,7 +547,7 @@ Public Module ModModpack
         Loaders.Add(New LoaderTask(Of String, String)("覆盖整合包自定义文件",
         Sub(Task As LoaderTask(Of String, String))
             CopyOverrideDirectory(InstallTemp & ArchiveBaseFolder & "minecraft", VersionFolder, Task)
-        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = False})
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
         Dim LoaderName As String = "HMCL 整合包安装：" & InstanceName & " "
@@ -678,7 +685,7 @@ Public Module ModModpack
                 MmcGameRoot = InstallTemp & ArchiveBaseFolder & "minecraft"
             End If
             CopyOverrideDirectory(MmcGameRoot, VersionFolder, Task)
-        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = False})
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
         Dim LoaderName As String = "MMC 整合包安装：" & InstanceName & " "
@@ -769,7 +776,7 @@ Public Module ModModpack
                 If LaunchInfo.ContainsKey("javaArgument") Then WriteIni(SetupFile, "VersionAdvanceJvm", String.Join(" ", LaunchInfo("javaArgument")))
                 If LaunchInfo.ContainsKey("launchArgument") Then WriteIni(SetupFile, "VersionAdvanceGame", String.Join(" ", LaunchInfo("launchArgument")))
             End If
-        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = False})
+        End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
         Dim LoaderName As String = "MCBBS 整合包安装：" & InstanceName & " "
