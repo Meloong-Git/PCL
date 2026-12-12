@@ -28,7 +28,7 @@ Public Module ModModpack
     ''' 构建并启动安装给定的整合包文件的加载器，并返回该加载器。若失败则抛出异常。
     ''' 必须在工作线程执行。
     ''' </summary>
-    Public Function ModpackInstall(File As String, Optional InstanceName As String = Nothing, Optional Logo As String = Nothing) As LoaderCombo(Of String)
+    Public Function ModpackInstall(File As String, Optional InstanceName As String = Nothing, Optional Logo As String = Nothing, Optional OverlayLoader As Func(Of String, LoaderBase) = Nothing) As LoaderCombo(Of String)
         Logger.Info($"整合包安装请求：{If(File, "null")}")
         Dim Archive As ZipArchive = Nothing
         Dim ArchiveBaseFolder As String = ""
@@ -92,19 +92,19 @@ Public Module ModModpack
             Select Case PackType
                 Case 0
                     Logger.Info("整合包种类：CurseForge")
-                    Return InstallPackCurseForge(File, Archive, ArchiveBaseFolder, InstanceName, Logo)
+                    Return InstallPackCurseForge(File, Archive, ArchiveBaseFolder, InstanceName, Logo, OverlayLoader)
                 Case 1
                     Logger.Info("整合包种类：HMCL")
-                    Return InstallPackHMCL(File, Archive, ArchiveBaseFolder)
+                    Return InstallPackHMCL(File, Archive, ArchiveBaseFolder, OverlayLoader)
                 Case 2
                     Logger.Info("整合包种类：MMC")
-                    Return InstallPackMMC(File, Archive, ArchiveBaseFolder)
+                    Return InstallPackMMC(File, Archive, ArchiveBaseFolder, OverlayLoader)
                 Case 3
                     Logger.Info("整合包种类：MCBBS")
-                    Return InstallPackMCBBS(File, Archive, ArchiveBaseFolder, InstanceName)
+                    Return InstallPackMCBBS(File, Archive, ArchiveBaseFolder, InstanceName, OverlayLoader)
                 Case 4
                     Logger.Info("整合包种类：Modrinth")
-                    Return InstallPackModrinth(File, Archive, ArchiveBaseFolder, InstanceName, Logo)
+                    Return InstallPackModrinth(File, Archive, ArchiveBaseFolder, InstanceName, Logo, OverlayLoader)
                 Case 9
                     Logger.Info("整合包种类：带启动器的压缩包")
                     Return InstallPackLauncherPack(File, Archive, ArchiveBaseFolder)
@@ -170,7 +170,8 @@ Public Module ModModpack
 
     'CurseForge
     Private Function InstallPackCurseForge(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String,
-                                           Optional InstanceName As String = Nothing, Optional Logo As String = Nothing) As LoaderCombo(Of String)
+                                           Optional InstanceName As String = Nothing, Optional Logo As String = Nothing,
+                                           Optional OverlayLoader As Func(Of String, LoaderBase) = Nothing) As LoaderCombo(Of String)
 
         '读取 Json 文件
         Dim Json As JObject
@@ -363,6 +364,12 @@ Public Module ModModpack
         End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
+        '带启动器的压缩包：安装完成后覆盖外层压缩包中的自定义文件
+        If OverlayLoader IsNot Nothing Then
+            Dim Overlay As LoaderBase = OverlayLoader(VersionFolder)
+            If Overlay IsNot Nothing Then Loaders.Add(Overlay)
+        End If
+
         Dim LoaderName As String = "CurseForge 整合包安装：" & InstanceName & " "
         If LoaderTaskbar.Any(Function(l) l.Name = LoaderName) Then
             Hint("该整合包正在安装中！", HintType.Red)
@@ -378,7 +385,7 @@ Public Module ModModpack
     End Function
 
     'Modrinth
-    Private Function InstallPackModrinth(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String, Optional InstanceName As String = Nothing, Optional Logo As String = Nothing) As LoaderCombo(Of String)
+    Private Function InstallPackModrinth(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String, Optional InstanceName As String = Nothing, Optional Logo As String = Nothing, Optional OverlayLoader As Func(Of String, LoaderBase) = Nothing) As LoaderCombo(Of String)
 
         '读取 Json 文件
         Dim Json As JObject
@@ -495,6 +502,12 @@ Public Module ModModpack
         End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
+        '带启动器的压缩包：安装完成后覆盖外层压缩包中的自定义文件
+        If OverlayLoader IsNot Nothing Then
+            Dim Overlay As LoaderBase = OverlayLoader(VersionFolder)
+            If Overlay IsNot Nothing Then Loaders.Add(Overlay)
+        End If
+
         Dim LoaderName As String = $"Modrinth 整合包安装：{InstanceName} "
         If LoaderTaskbar.Any(Function(l) l.Name = LoaderName) Then
             Hint("该整合包正在安装中！", HintType.Red)
@@ -510,7 +523,7 @@ Public Module ModModpack
     End Function
 
     'HMCL
-    Private Function InstallPackHMCL(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String) As LoaderCombo(Of String)
+    Private Function InstallPackHMCL(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String, Optional OverlayLoader As Func(Of String, LoaderBase) = Nothing) As LoaderCombo(Of String)
         '读取 Json 文件
         Dim Json As JObject
         Try
@@ -550,6 +563,12 @@ Public Module ModModpack
         End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
+        '带启动器的压缩包：安装完成后覆盖外层压缩包中的自定义文件
+        If OverlayLoader IsNot Nothing Then
+            Dim Overlay As LoaderBase = OverlayLoader(VersionFolder)
+            If Overlay IsNot Nothing Then Loaders.Add(Overlay)
+        End If
+
         Dim LoaderName As String = "HMCL 整合包安装：" & InstanceName & " "
         If LoaderTaskbar.Any(Function(l) l.Name = LoaderName) Then
             Hint("该整合包正在安装中！", HintType.Red)
@@ -564,7 +583,7 @@ Public Module ModModpack
     End Function
 
     'MMC
-    Private Function InstallPackMMC(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String) As LoaderCombo(Of String)
+    Private Function InstallPackMMC(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String, Optional OverlayLoader As Func(Of String, LoaderBase) = Nothing) As LoaderCombo(Of String)
         '读取 Json 文件
         Dim PackJson As JObject, PackInstance As String
         Try
@@ -688,6 +707,12 @@ Public Module ModModpack
         End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
         '重复任务检查
+        '带启动器的压缩包：安装完成后覆盖外层压缩包中的自定义文件
+        If OverlayLoader IsNot Nothing Then
+            Dim Overlay As LoaderBase = OverlayLoader(VersionFolder)
+            If Overlay IsNot Nothing Then Loaders.Add(Overlay)
+        End If
+
         Dim LoaderName As String = "MMC 整合包安装：" & InstanceName & " "
         If LoaderTaskbar.Any(Function(l) l.Name = LoaderName) Then
             Hint("该整合包正在安装中！", HintType.Red)
@@ -704,7 +729,8 @@ Public Module ModModpack
 
     'MCBBS
     Private Function InstallPackMCBBS(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String,
-                                      Optional InstanceName As String = Nothing) As LoaderCombo(Of String)
+                                      Optional InstanceName As String = Nothing,
+                                      Optional OverlayLoader As Func(Of String, LoaderBase) = Nothing) As LoaderCombo(Of String)
         '读取 Json 文件
         Dim Json As JObject
         Try
@@ -778,6 +804,12 @@ Public Module ModModpack
             End If
         End Sub) With {.ProgressWeight = Math.Max(0.1, FileUtils.GetInfo(FileAddress).Length / 1024 / 1024 / 12), .Show = True})
 
+        '带启动器的压缩包：把外层自定义文件的覆盖作为最后一个子加载器，进度计入安装流程
+        If OverlayLoader IsNot Nothing Then
+            Dim Overlay As LoaderBase = OverlayLoader(VersionFolder)
+            If Overlay IsNot Nothing Then Loaders.Add(Overlay)
+        End If
+
         '重复任务检查
         Dim LoaderName As String = "MCBBS 整合包安装：" & InstanceName & " "
         If LoaderTaskbar.Any(Function(l) l.Name = LoaderName) Then
@@ -803,19 +835,25 @@ Public Module ModModpack
     ''' 将带启动器的压缩包内、除内部整合包与启动器程序以外的自定义文件，覆盖到已安装的版本目录。
     ''' 以内部整合包所在目录作为这些文件的相对根目录。
     ''' </summary>
-    Private Sub OverlayLauncherPackFiles(FileAddress As String, InnerEntryName As String, VersionFolder As String)
+    Private Sub OverlayLauncherPackFiles(FileAddress As String, InnerEntryName As String, VersionFolder As String, Optional Loader As LoaderBase = Nothing)
         VersionFolder = PathUtils.AddSlashSuffix(VersionFolder)
         Dim InnerEntryPath As String = InnerEntryName.Replace("\", "/")
         Dim BaseFolder As String = InnerEntryPath.Substring(0, InnerEntryPath.Length - PathUtils.GetLastPart(InnerEntryPath).Length) '形如 "整合包/"，根目录时为空
         Try
             Dim Count As Integer = 0
             Using Archive = FileUtils.OpenZip(FileAddress)
-                For Each Entry In Archive.Entries
-                    Dim EntryName As String = Entry.FullName.Replace("\", "/")
-                    If EntryName.EndsWithF("/") Then Continue For '文件夹
-                    If EntryName.Equals(InnerEntryPath, StringComparison.OrdinalIgnoreCase) Then Continue For '内部整合包本身
-                    If EntryName.EndsWithF(".exe", True) OrElse EntryName.EndsWithF(".mrpack", True) Then Continue For '启动器程序与其它整合包文件
-                    If BaseFolder <> "" AndAlso Not EntryName.StartsWithF(BaseFolder, True) Then Continue For '内部整合包目录之外的文件，视为启动器本体
+                '先筛选出需要覆盖的条目，便于按数量上报进度
+                Dim Entries = Archive.Entries.Where(
+                    Function(Entry)
+                        Dim EntryName As String = Entry.FullName.Replace("\", "/")
+                        If EntryName.EndsWithF("/") Then Return False '文件夹
+                        If EntryName.Equals(InnerEntryPath, StringComparison.OrdinalIgnoreCase) Then Return False '内部整合包本身
+                        If EntryName.EndsWithF(".exe", True) OrElse EntryName.EndsWithF(".mrpack", True) Then Return False '启动器程序与其它整合包文件
+                        If BaseFolder <> "" AndAlso Not EntryName.StartsWithF(BaseFolder, True) Then Return False '内部整合包目录之外的文件，视为启动器本体
+                        Return True
+                    End Function).ToList()
+                For i = 0 To Entries.Count - 1
+                    Dim EntryName As String = Entries(i).FullName.Replace("\", "/")
                     Dim RelativePath As String = EntryName.Substring(BaseFolder.Length)
                     If RelativePath = "" Then Continue For
                     Dim TargetPath As String = IO.Path.Combine(VersionFolder, RelativePath.Replace("/", "\"))
@@ -824,13 +862,14 @@ Public Module ModModpack
                         Continue For
                     End If
                     DirectoryUtils.Create(IO.Path.GetDirectoryName(TargetPath))
-                    Using Source = Entry.Open()
+                    Using Source = Entries(i).Open()
                         Using Target = IO.File.Create(TargetPath)
                             Source.CopyTo(Target)
                         End Using
                     End Using
                     Count += 1
                     Logger.Info($"覆盖整合包自定义文件：{EntryName} → {TargetPath}")
+                    If Loader IsNot Nothing Then Loader.Progress = (i + 1) / Entries.Count
                 Next
             End Using
             Logger.Info($"已覆盖整合包中的自定义文件：{Count} 个 → {VersionFolder}")
@@ -859,21 +898,19 @@ Public Module ModModpack
                 Source.CopyTo(Target)
             End Using
         End Using
-        '走普通整合包安装流程
-        Dim Loader As LoaderCombo(Of String) = ModpackInstall(InnerFile)
-        '安装结束后，把压缩包内其余的自定义文件覆盖到安装目录
+        '走普通整合包安装流程，把外层自定义文件的覆盖并入安装加载器
         Dim InnerEntryName As String = InnerEntry.FullName
-        Dim VersionFolder As String = Loader.Input
-        If String.IsNullOrEmpty(VersionFolder) Then
-            Logger.Warn("未能确定整合包的安装目录，跳过覆盖压缩包中的自定义文件")
-        Else
-            AddHandler Loader.OnStateChangedThread,
-                Sub(L As LoaderBase, NewState As LoadState, OldState As LoadState)
-                    If NewState <> LoadState.Finished Then Return
-                    RunInThread(Sub() OverlayLauncherPackFiles(FileAddress, InnerEntryName, VersionFolder))
-                End Sub
-            Loader.HasOnStateChangedThread = True
-        End If
+        Dim Loader As LoaderCombo(Of String) = ModpackInstall(InnerFile, OverlayLoader:=
+            Function(VersionFolder As String) As LoaderBase
+                If String.IsNullOrEmpty(VersionFolder) Then
+                    Logger.Warn("未能确定整合包的安装目录，跳过覆盖压缩包中的自定义文件")
+                    Return Nothing
+                End If
+                Return New LoaderTask(Of String, Integer)("覆盖压缩包自定义文件",
+                    Sub(Task As LoaderTask(Of String, Integer))
+                        OverlayLauncherPackFiles(FileAddress, InnerEntryName, VersionFolder, Task)
+                    End Sub) With {.Show = True, .ProgressWeight = 0.1}
+            End Function)
         Return Loader
     End Function
 
