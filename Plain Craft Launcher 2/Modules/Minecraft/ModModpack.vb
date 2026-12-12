@@ -75,6 +75,9 @@ Public Module ModModpack
                     If PathSplits(1) = "modpack.json" Then PackType = 1 : Exit Try 'HMCL 整合包
                     If PathSplits(1) = "modpack.zip" OrElse PathSplits(1) = "modpack.mrpack" Then PackType = 9 : Exit Try '带启动器的压缩包
                 Next
+                '含有 exe 且包含 mrpack 的压缩包，也按带启动器的压缩包处理
+                If PackType = -1 AndAlso ArchiveHasExe(Archive) AndAlso
+                    Archive.Entries.Any(Function(Entry) Entry.FullName.EndsWithF(".mrpack", True)) Then PackType = 9
             Catch ex As Exception
                 If ex.GetDisplay(True).Contains("Error.WinIOError") Then
                     Throw New Exception("打开整合包文件失败", ex)
@@ -760,66 +763,33 @@ Public Module ModModpack
         Return Loader
     End Function
 
-    '带启动器的压缩包
+    '压缩包内是否包含 exe
+    Private Function ArchiveHasExe(Archive As ZipArchive) As Boolean
+        Return Archive.Entries.Any(Function(Entry) Entry.FullName.EndsWithF(".exe", True))
+    End Function
+
+    '带启动器的压缩包：提取内部的整合包文件，直接走普通整合包安装
     Private Function InstallPackLauncherPack(FileAddress As String, Archive As ZipArchive, ArchiveBaseFolder As String) As LoaderCombo(Of String)
-        '获取解压路径
-        MyMsgBox("接下来请选择一个空文件夹，它会被安装到这个文件夹里。", "安装", "继续", ForceWait:=True)
-        Dim TargetFolder As String = Dialogs.SelectFolder("选择安装目标（必须是一个空文件夹）", False).FirstOrDefault
-        If TargetFolder Is Nothing Then Throw New OperationCanceledException
-        If Not DirectoryUtils.IsEmpty(TargetFolder) Then Hint("请选择一个空文件夹作为安装目标！", HintType.Red) : Throw New OperationCanceledException
-        '解压
-        Dim Loader As New LoaderCombo(Of String)("解压压缩包", {
-            New LoaderTask(Of String, Integer)("解压压缩包",
-            Sub(Task As LoaderTask(Of String, Integer))
-                ExtractModpackFiles(TargetFolder, FileAddress, Task.CreateCancellationToken(), Task.CreateSyncProgressProvider(ToPercentage:=0.9))
-                OpenExplorer(TargetFolder)
-                Thread.Sleep(400) '避免文件争用
-                '查找解压后的 exe 文件
-                Dim Launcher As String = Nothing
-                For Each ExeFile In DirectoryUtils.EnumerateFiles(TargetFolder, searchPattern:="*.exe")
-                    Dim Info = FileVersionInfo.GetVersionInfo(ExeFile)
-                    Logger.Info($"文件 {ExeFile} 的产品名标识为 {Info.ProductName}")
-                    If Info.ProductName = "Plain Craft Launcher" Then
-                        Launcher = ExeFile
-                        Logger.Info($"发现整合包附带的 PCL 启动器：{ExeFile}")
-                    ElseIf (Info.ProductName.ContainsIgnoreCase("Launcher") OrElse Info.ProductName.Contains("启动")) AndAlso
-                        Not Info.ProductName = "Plain Craft Launcher Admin Manager" Then
-                        If Launcher Is Nothing Then
-                            Launcher = ExeFile
-                            Logger.Info($"发现整合包附带的疑似第三方启动器：{ExeFile}")
-                        End If
-                    End If
-                Next
-                Task.Progress = 0.95
-                '尝试使用附带的启动器打开
-                If Launcher IsNot Nothing Then
-                    Logger.Info($"找到压缩包中附带的启动器：{Launcher}")
-                    If MyMsgBox($"整合包里似乎自带了启动器，是否换用它继续安装？{vbCrLf}即将打开：{Launcher}", "换用整合包启动器？", "换用", "不换用") = 1 Then
-                        StartProcess(Launcher, "--wait") '要求等待已有的 PCL 退出
-                        Logger.Info("为换用整合包中的启动器启动，强制结束程序")
-                        FrmMain.EndProgram(False)
-                        Return
-                    End If
-                Else
-                    Logger.Info("未找到压缩包中附带的启动器")
-                End If
-                '加入文件夹列表
-                Dim InstanceName As String = PathUtils.GetLastPart(TargetFolder)
-                DirectoryUtils.Create(TargetFolder & ".minecraft\")
-                PageSelectLeft.AddFolder(
-                    TargetFolder & ".minecraft\" & ArchiveBaseFolder.Replace("/", "\").TrimStart("\"), '格式例如：包裹文件夹\.minecraft\（最短为空字符串）
-                    InstanceName, False)
-                '调用 modpack 文件进行安装
-                Dim ModpackFile = DirectoryUtils.EnumerateFiles(TargetFolder, True, "modpack.*").First
-                Logger.Info($"调用 modpack 文件继续安装：{ModpackFile}")
-                ModpackInstall(ModpackFile)
-            End Sub)
-        })
-        Loader.Start(TargetFolder)
-        LoaderTaskbarAdd(Loader)
-        FrmMain.BtnExtraDownload.ShowRefresh()
-        FrmMain.BtnExtraDownload.Ribble()
-        Return Loader
+        '定位内部的整合包文件
+        Dim InnerEntry As ZipArchiveEntry = Archive.Entries.FirstOrDefault(
+            Function(Entry) PathUtils.GetLastPart(Entry.FullName).Equals("modpack.mrpack", StringComparison.OrdinalIgnoreCase) OrElse
+                             PathUtils.GetLastPart(Entry.FullName).Equals("modpack.zip", StringComparison.OrdinalIgnoreCase))
+        If InnerEntry Is Nothing Then
+            InnerEntry = Archive.Entries.FirstOrDefault(Function(Entry) Entry.FullName.EndsWithF(".mrpack", True))
+        End If
+        If InnerEntry Is Nothing Then Throw New Exception("压缩包中未找到可安装的整合包文件（modpack.mrpack 或 modpack.zip）")
+        '提取到临时目录
+        Dim TempFolder As String = PathUtils.AddSlashSuffix(Path.Combine(PathTemp, "ModpackInstall", Guid.NewGuid().ToString("N")))
+        DirectoryUtils.Create(TempFolder)
+        Dim InnerFile As String = TempFolder & PathUtils.GetLastPart(InnerEntry.FullName)
+        Logger.Info($"从压缩包中提取整合包文件：{InnerEntry.FullName} → {InnerFile}")
+        Using Source = InnerEntry.Open()
+            Using Target = IO.File.Create(InnerFile)
+                Source.CopyTo(Target)
+            End Using
+        End Using
+        '走普通整合包安装流程
+        Return ModpackInstall(InnerFile)
     End Function
 
     '普通压缩包
