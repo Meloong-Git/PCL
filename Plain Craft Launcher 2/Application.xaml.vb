@@ -113,9 +113,9 @@ RetryCacheCheck:
                 FrmStart.Show(False, True)
             End If
             AddHandler TaskScheduler.UnobservedTaskException, 
-                Sub(sender, e)
-                    e.SetObserved()
-                    Logger.Error(Cast(e.Exception, Exception), "未观测到的异步任务异常")
+                Sub(eventSender, eventArgs)
+                    eventArgs.SetObserved()
+                    Logger.Error(Cast(eventArgs.Exception, Exception), "未观测到的异步任务异常")
                 End Sub
                                 
             '基础信息
