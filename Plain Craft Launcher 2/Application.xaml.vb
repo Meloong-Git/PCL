@@ -112,7 +112,7 @@ RetryCacheCheck:
                 FrmStart = New SplashScreen("Images\icon.ico")
                 FrmStart.Show(False, True)
             End If
-            AddHandler TaskScheduler.UnobservedTask, 
+            AddHandler TaskScheduler.UnobservedTaskException, 
                 Sub(sender, e)
                     e.SetObserved()
                     Logger.Error(Cast(e.Exception, Exception), "未观测到的异步任务异常")
