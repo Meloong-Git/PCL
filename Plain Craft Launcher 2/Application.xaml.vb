@@ -115,7 +115,7 @@ RetryCacheCheck:
             AddHandler TaskScheduler.UnobservedTaskException, 
                 Sub(eventSender, eventArgs)
                     eventArgs.SetObserved()
-                    Logger.Error(Cast(eventArgs.Exception, Exception), "未观测到的异步任务异常")
+                    Logger.Error(eventArgs.Exception, "未观测到的异步任务异常")
                 End Sub
                                 
             '基础信息
