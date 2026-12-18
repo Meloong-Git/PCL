@@ -14,8 +14,8 @@ Public Class PageDownloadInstall
 
     Public Overridable Sub LoaderInit() Handles Me.Initialized
         ControlInit()
-        If RestrictMcDownload Then
-            PageLoaderInit(LoadMinecraft, PanLoad, PanAllBack, Nothing, New LoaderTask(Of String, DlClientListResult)("关闭下载", Sub() Throw New Exception("为遵守相关法律法规，PCL 不再提供 MC 下载功能，非常抱歉 qwq……")), AddressOf LoadMinecraft_OnFinish)
+        If Not HasDeveloperKey Then
+            PageLoaderInit(LoadMinecraft, PanLoad, PanAllBack, Nothing, New LoaderTask(Of String, DlClientListResult)("关闭下载", Sub() Throw New Exception("PCL 不再提供 MC 下载功能，非常抱歉 qwq……")), AddressOf LoadMinecraft_OnFinish)
         Else
             PageLoaderInit(LoadMinecraft, PanLoad, PanAllBack, Nothing, DlClientListLoader, AddressOf LoadMinecraft_OnFinish)
         End If
@@ -565,7 +565,18 @@ Public Class PageDownloadInstall
     ''' 获取 OptiFine 的加载异常信息。若正常则返回 Nothing。
     ''' </summary>
     Public Function LoadOptiFineGetError() As String
-        If SelectedNeoForge IsNot Nothing Then Return "与 NeoForge 不兼容"
+        If GetLoaderError(LoadOptiFine) IsNot Nothing Then Return GetLoaderError(LoadOptiFine)
+        '检查 NeoForge 版本
+        If SelectedNeoForge IsNot Nothing Then
+            Dim IsNeoOptiFine As Boolean = False
+            For Each OptiFineVersion As DlOptiFineListEntry In DlOptiFineListLoader.Output.Value
+                If OptiFineVersion.Inherit <> VanillaName Then Continue For '不是同一个大版本
+                If OptiFineVersion.RequiredNeoForgeVersion Is Nothing Then Continue For '不兼容 NeoForge
+                IsNeoOptiFine = True
+                If IsOptiFineSuitForNeoForge(OptiFineVersion, SelectedNeoForge) Then Return Nothing '该版本可用
+            Next
+            Return If(IsNeoOptiFine, "仅兼容特定版本的 NeoForge", "与 NeoForge 不兼容")
+        End If
         '检查 Forge 1.13 - 1.14.3：全部不兼容
         If SelectedForge IsNot Nothing AndAlso
             McUtils.CompareVersionGE(VanillaName, "1.13") AndAlso McUtils.CompareVersionGE("1.14.3", VanillaName) Then
@@ -576,8 +587,6 @@ Public Class PageDownloadInstall
             McUtils.CompareVersion(VanillaName, "1.20.4") > 0 Then
             Return "与 Fabric 不兼容"
         End If
-        '检查 Loader
-        If GetLoaderError(LoadOptiFine) IsNot Nothing Then Return GetLoaderError(LoadOptiFine)
         '检查 Forge 版本
         Dim HasAny As Boolean = False
         Dim HasRequiredVersion As Boolean = False
@@ -605,7 +614,20 @@ Public Class PageDownloadInstall
         If OptiFine.RequiredForgeVersion.Contains(".") Then 'XX.X.XXX
             Return McUtils.CompareVersion(Forge.Version.ToString, OptiFine.RequiredForgeVersion) = 0
         Else 'XXXX
-            Return Forge.Version.Revision = OptiFine.RequiredForgeVersion
+            Dim Revision As Integer
+            Return Integer.TryParse(OptiFine.RequiredForgeVersion, Revision) AndAlso Forge.Version.Revision = Revision
+        End If
+    End Function
+
+    '检查某个 OptiFine 是否与某个 NeoForge 兼容
+    Public Shared Function IsOptiFineSuitForNeoForge(OptiFine As DlOptiFineListEntry, NeoForge As DlNeoForgeListEntry) As Boolean
+        If NeoForge.Inherit <> OptiFine.Inherit Then Return False '不是同一个大版本
+        If OptiFine.RequiredNeoForgeVersion Is Nothing Then Return False '不兼容 NeoForge
+        If String.IsNullOrWhiteSpace(OptiFine.RequiredNeoForgeVersion) Then Return True
+        If OptiFine.RequiredNeoForgeVersion.Contains(".") Then
+            Return McUtils.CompareVersion(NeoForge.VersionName, OptiFine.RequiredNeoForgeVersion) = 0
+        Else
+            Return NeoForge.VersionName.BeforeFirst("-").Split("."c).Last = OptiFine.RequiredNeoForgeVersion
         End If
     End Function
 
@@ -624,6 +646,8 @@ Public Class PageDownloadInstall
             '获取版本列表
             Dim Versions As New List(Of DlOptiFineListEntry)
             For Each Version As DlOptiFineListEntry In DlOptiFineListLoader.Output.Value
+                If Version.Inherit <> VanillaName Then Continue For
+                If SelectedNeoForge IsNot Nothing AndAlso Not IsOptiFineSuitForNeoForge(Version, SelectedNeoForge) Then Continue For
                 If SelectedForge IsNot Nothing AndAlso Not IsOptiFineSuitForForge(Version, SelectedForge) Then Continue For
                 If Version.DisplayName.StartsWithF(VanillaName & " ") Then Versions.Add(Version)
             Next
@@ -649,6 +673,7 @@ Public Class PageDownloadInstall
     Private Sub OptiFine_Selected(sender As MyListItem, e As EventArgs)
         SelectedOptiFine = sender.Tag
         If SelectedForge IsNot Nothing AndAlso Not IsOptiFineSuitForForge(SelectedOptiFine, SelectedForge) Then SelectedForge = Nothing
+        If SelectedNeoForge IsNot Nothing AndAlso Not IsOptiFineSuitForNeoForge(SelectedOptiFine, SelectedNeoForge) Then SelectedNeoForge = Nothing
         OptiFabric_Loaded()
         Forge_Loaded()
         NeoForge_Loaded()
@@ -803,7 +828,7 @@ Public Class PageDownloadInstall
     ''' 获取 NeoForge 的加载异常信息。若正常则返回 Nothing。
     ''' </summary>
     Public Function LoadNeoForgeGetError() As String
-        If SelectedOptiFine IsNot Nothing Then Return "与 OptiFine 不兼容"
+        If SelectedOptiFine IsNot Nothing AndAlso SelectedOptiFine.RequiredNeoForgeVersion Is Nothing Then Return "与 OptiFine 不兼容"
         If SelectedForge IsNot Nothing Then Return "与 Forge 不兼容"
         If SelectedFabric IsNot Nothing Then Return "与 Fabric 不兼容"
         '检查 Loader
@@ -824,10 +849,12 @@ Public Class PageDownloadInstall
         Try
             '获取版本列表
             If DlNeoForgeListLoader.State <> LoadState.Finished Then Return
-            Dim Versions = DlNeoForgeListLoader.Output.Value.Where(Function(v) v.Inherit = VanillaName).ToList
-            If Not Versions.Any() Then Return
+            Dim Versions = DlNeoForgeListLoader.Output.Value.Where(Function(v) v.Inherit = VanillaName)
+            If SelectedOptiFine IsNot Nothing Then Versions = Versions.Where(Function(v) IsOptiFineSuitForNeoForge(SelectedOptiFine, v))
+            Versions = Versions.ToList
             '可视化
             PanNeoForge.Children.Clear()
+            If Not Versions.Any() Then Return
             NeoForgeDownloadListItemPreload(PanNeoForge, Versions, AddressOf NeoForge_Selected, False)
             For Each Version In Versions
                 PanNeoForge.Children.Add(NeoForgeDownloadListItem(Version, AddressOf NeoForge_Selected, False))
@@ -840,7 +867,9 @@ Public Class PageDownloadInstall
     '选择与清除
     Private Sub NeoForge_Selected(sender As MyListItem, e As EventArgs)
         SelectedNeoForge = sender.Tag
+        SelectedForge = Nothing
         CardNeoForge.IsSwapped = True
+        If SelectedOptiFine IsNot Nothing AndAlso Not IsOptiFineSuitForNeoForge(SelectedOptiFine, SelectedNeoForge) Then SelectedOptiFine = Nothing
         OptiFine_Loaded()
         ReloadSelected()
     End Sub
@@ -932,12 +961,14 @@ Public Class PageDownloadInstall
             If FabricApiName Is Nothing OrElse MinecraftVersion Is Nothing Then Return False
             FabricApiName = FabricApiName.Lower
             Dim TargetName = MinecraftVersion.Replace("∞", "infinite").Replace("Combat Test 7c", "1.16_combat-3").Lower
+            If FabricApi.GameVersions?.Contains(TargetName) Then Return True
             If FabricApiName.StartsWithF("[" & TargetName & "]") Then Return True
-            If Not FabricApiName.Contains("/") OrElse Not FabricApiName.Contains("]") Then Return False
-            '直接的判断（例如 1.18.1/22w03a）
+            If Not FabricApiName.Contains("]") Then Return False
+            '直接的判断（例如 1.18.1/22w03a、26.1.x）
             For Each Part As String In FabricApiName.BeforeFirst("]").TrimStart("[").Split("/")
-                If Part = TargetName Then Return True
+                If TargetName.RegexCheck("^" & StringUtils.RegexEscape(Part).Replace("\.x", "(\.[0-9]+)?") & "$") Then Return True
             Next
+            If Not FabricApiName.Contains("/") Then Return False
             '将版本名分割语素（例如 1.16.4/5）
             Dim Lefts = FabricApiName.BeforeFirst("]").RegexSearch("[a-z/]+|[0-9/]+").ToList
             Dim Rights = TargetName.BeforeFirst("]").RegexSearch("[a-z/]+|[0-9/]+").ToList
