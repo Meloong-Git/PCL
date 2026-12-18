@@ -1,5 +1,6 @@
 Imports System.Reflection
 Imports System.Windows.Threading
+Imports System.Threading.Tasks
 
 Public Class Application
 
@@ -111,6 +112,12 @@ RetryCacheCheck:
                 FrmStart = New SplashScreen("Images\icon.ico")
                 FrmStart.Show(False, True)
             End If
+            AddHandler TaskScheduler.UnobservedTask, 
+                Sub(sender, e)
+                    e.SetObserved()
+                    Logger.Error(Cast(e.Exception, Exception), "未观测到的异步任务异常")
+                End Sub
+                                
             '基础信息
             Logger.Info($"程序版本：{VersionDisplay} ({VersionCode}{If(CommitHash = "", "", $"，#{CommitHash}")})")
             If BuildType = BuildTypes.Snapshot Then
