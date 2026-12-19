@@ -22,7 +22,16 @@ Public Class MyMsgText
             Btn3.Text = Converter.Button3
             Btn2.Visibility = If(Converter.Button2 = "", Visibility.Collapsed, Visibility.Visible)
             Btn3.Visibility = If(Converter.Button3 = "", Visibility.Collapsed, Visibility.Visible)
-            ShapeLine.StrokeThickness = GetWPFSize(1)
+            '只在已有明确取消操作时显示关闭按钮，避免误触确认或其他操作。
+            Dim cancelButton = If(Btn3.Visibility = Visibility.Visible, Btn3, Btn2)
+            If cancelButton.Visibility = Visibility.Visible AndAlso {"取消", "关闭", "返回", "稍后再说"}.Contains(cancelButton.Text) Then
+                BtnDismiss.Visibility = Visibility.Visible
+                If cancelButton Is Btn3 Then
+                    AddHandler BtnDismiss.Click, AddressOf Btn3_Click
+                Else
+                    AddHandler BtnDismiss.Click, AddressOf Btn2_Click
+                End If
+            End If
 
         Catch ex As Exception
             Logger.Error(ex, "普通弹窗初始化失败", LogBehavior.Toast)
@@ -102,7 +111,7 @@ Public Class MyMsgText
 
     Private Sub Drag(sender As Object, e As MouseButtonEventArgs) Handles PanBorder.MouseLeftButtonDown, LabTitle.MouseLeftButtonDown
         On Error Resume Next
-        If e.GetPosition(ShapeLine).Y <= 2 Then FrmMain.DragMove()
+        If Not BtnDismiss.IsMouseOver AndAlso e.GetPosition(ShapeLine).Y <= 2 Then FrmMain.DragMove()
     End Sub
 
 End Class

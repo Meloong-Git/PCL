@@ -68,7 +68,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="1*" />
                 </Grid.RowDefinitions>
-                <local:MyCard x:Name="PanSelectCreate" Grid.Column="1" Grid.Row="1" CornerRadius="13" VerticalAlignment="Center">
+                <local:MyCard x:Name="PanSelectCreate" Grid.Column="1" Grid.Row="1" Cursor="Hand" CornerRadius="10" VerticalAlignment="Center">
                     <Grid IsHitTestVisible="False">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="25" />
@@ -89,11 +89,11 @@
                         <TextBlock Grid.Column="3" Grid.ColumnSpan="3" Grid.Row="1"
                             Text="创建房间" FontSize="20" Foreground="{DynamicResource ColorBrush3}" />
                         <TextBlock Grid.Column="3" Grid.ColumnSpan="3" Grid.Row="2" Margin="1,10,30,10" 
-                            Text="邀请朋友加入你的单人游戏。"
+                            Text="先在 Minecraft 中对局域网开放，再输入游戏端口。"
                             FontSize="15" LineHeight="19" MaxWidth="400" TextWrapping="Wrap" Foreground="{StaticResource ColorBrushGray3}" />
                     </Grid>
                 </local:MyCard>
-                <local:MyCard x:Name="PanSelectJoin" Grid.Column="1" Grid.Row="3" CornerRadius="13" VerticalAlignment="Center">
+                <local:MyCard x:Name="PanSelectJoin" Grid.Column="1" Grid.Row="3" Cursor="Hand" CornerRadius="10" VerticalAlignment="Center">
                     <Grid IsHitTestVisible="False">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="25" />
@@ -114,7 +114,7 @@
                         <TextBlock Grid.Column="3" Grid.ColumnSpan="3" Grid.Row="1"
                             Text="加入房间" FontSize="20" Foreground="{DynamicResource ColorBrush3}" />
                         <TextBlock Grid.Column="3" Grid.ColumnSpan="3" Grid.Row="2" Margin="1,10,30,10" 
-                            Text="输入你收到的邀请码，加入朋友的房间。"
+                            Text="粘贴房主分享的 PCL BA 邀请码。"
                             FontSize="15" LineHeight="19" MaxWidth="400" TextWrapping="Wrap" Foreground="{StaticResource ColorBrushGray3}" />
                     </Grid>
                 </local:MyCard>
@@ -200,8 +200,8 @@
                 </local:MyCard>
             </Grid>
         </Grid>
-        <Grid x:Name="PanAlways" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="15" Opacity="0.5">
-            <local:MyTextButton Text="示例文本 www.meloong.com" Opacity="0.4" />
+        <Grid x:Name="PanAlways" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="15">
+            <TextBlock x:Name="LabLinkNode" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource ColorBrush1}" />
         </Grid>
     </Grid>
 </local:MyPageRight>

@@ -134,24 +134,24 @@ Public Class MyExtraTextButton
 
                 If Not IsEnabled Then
                     '禁用
-                    AniStart(AaColor(PanColor, BackgroundProperty, "ColorBrushGray4", AnimationColorIn), "MyExtraTextButton Color " & Uuid)
+                    AniStart(AaColor(PanColor, BackgroundProperty, "BaDisabled", AnimationColorIn), "MyExtraTextButton Color " & Uuid)
                 ElseIf IsMouseOver Then
                     '指向
-                    AniStart(AaColor(PanColor, BackgroundProperty, "ColorBrush4", AnimationColorIn), "MyExtraTextButton Color " & Uuid)
+                    AniStart(AaColor(PanColor, BackgroundProperty, "ColorBrush5", AnimationColorIn), "MyExtraTextButton Color " & Uuid)
                 Else
                     '普通
-                    AniStart(AaColor(PanColor, BackgroundProperty, "ColorBrush3", AnimationColorOut), "MyExtraTextButton Color " & Uuid)
+                    AniStart(AaColor(PanColor, BackgroundProperty, "BaYellow", AnimationColorOut), "MyExtraTextButton Color " & Uuid)
                 End If
 
             Else
 
                 AniStop("MyExtraTextButton Color " & Uuid)
                 If Not IsEnabled Then
-                    PanColor.SetResourceReference(BackgroundProperty, "ColorBrushGray4")
+                    PanColor.SetResourceReference(BackgroundProperty, "BaDisabled")
                 ElseIf IsMouseOver Then
-                    PanColor.SetResourceReference(BackgroundProperty, "ColorBrush4")
+                    PanColor.SetResourceReference(BackgroundProperty, "ColorBrush5")
                 Else
-                    PanColor.SetResourceReference(BackgroundProperty, "ColorBrush3")
+                    PanColor.SetResourceReference(BackgroundProperty, "BaYellow")
                 End If
 
             End If

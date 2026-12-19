@@ -18,7 +18,12 @@ Public Class MyMsgSelect
             End If
             Btn2.Text = Converter.Button2
             Btn2.Visibility = If(Converter.Button2 = "", Visibility.Collapsed, Visibility.Visible)
-            ShapeLine.StrokeThickness = GetWPFSize(1)
+            '只在已有明确取消操作时显示关闭按钮，避免误触确认或其他操作。
+            Dim cancelButton = Btn2
+            If cancelButton.Visibility = Visibility.Visible AndAlso {"取消", "关闭", "返回", "稍后再说"}.Contains(cancelButton.Text) Then
+                BtnDismiss.Visibility = Visibility.Visible
+                AddHandler BtnDismiss.Click, Sub() Btn2_Click()
+            End If
             '添加选择控件
             Btn1.IsEnabled = False
             For Each Content In Converter.Content
@@ -98,7 +103,7 @@ Public Class MyMsgSelect
     End Sub
     Private Sub Drag(sender As Object, e As MouseButtonEventArgs) Handles PanBorder.MouseLeftButtonDown, LabTitle.MouseLeftButtonDown
         On Error Resume Next
-        If e.GetPosition(ShapeLine).Y <= 2 Then FrmMain.DragMove()
+        If Not BtnDismiss.IsMouseOver AndAlso e.GetPosition(ShapeLine).Y <= 2 Then FrmMain.DragMove()
     End Sub
 
 End Class

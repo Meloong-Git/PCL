@@ -1,11 +1,20 @@
 Imports System.Collections.ObjectModel
 Imports System.Globalization
 Imports System.Net.Sockets
-Imports System.Reflection
+Imports System.Text.RegularExpressions
+Imports System.Security.Cryptography
 Imports PCL
 
 Public Class PageLinkMain
-    Private Const INVITE_CODE_VERSION As Integer = 2
+    Private Const NodeListUrl As String = "https://raw.githubusercontent.com/xiaobai-funnetwork/PCL2/main/link-nodes.json"
+    Private Const CodeAlphabet As String = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    Private Const InvitePattern As String = "\AP[0-9A-F]{4}-[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{20}-03(000|FFF)\z"
+
+    Private Sub ShowPeerNotice() Handles Me.Loaded
+        LabLinkNode.Text = If(String.IsNullOrWhiteSpace(Settings.Get(Of String)("LinkCustomPeer")),
+            "EasyTier 节点来自 GitHub 节点列表 · 可能中继游戏流量，可在「设置 → 联机」更换",
+            "正在使用自定义 EasyTier 节点 · 请确保房主和成员使用相同节点")
+    End Sub
 
     '===============================
     '  状态机与前端页面
@@ -94,28 +103,56 @@ Public Class PageLinkMain
     '创建
     Private Sub Create_MouseLeftButtonUp() Handles PanSelectCreate.MouseLeftButtonUp
         '输入端口号
-        Dim Port As String = MyMsgBoxInput("输入端口", $"在单人游戏的暂停菜单选择 {vbLQ}对局域网开放{vbRQ}，然后输入端口数字。{vbCrLf}甚至可以输入其他游戏的端口……嗯……",
+        Dim Port As String = MyMsgBoxInput("输入端口", $"在单人游戏的暂停菜单选择 {vbLQ}对局域网开放{vbRQ}，然后输入端口数字。{vbCrLf}请只向信任的朋友分享邀请码。",
             ValidateRules:=New Collection(Of Validate) From {New ValidateInteger(1024, 65535)},
             HintText:="端口号")
         If Port Is Nothing Then Return
-        '基础信息
+        CreateRoom(Integer.Parse(Port, CultureInfo.InvariantCulture))
+    End Sub
+
+    Private Shared Function RandomCode(length As Integer) As String
+        Dim bytes(length - 1) As Byte
+        Using generator = RandomNumberGenerator.Create()
+            generator.GetBytes(bytes)
+        End Using
+        Return New String(bytes.Select(Function(b) CodeAlphabet(b And 31)).ToArray())
+    End Function
+
+    Private Sub CreateRoom(port As Integer)
+        If LinkState <> LinkStates.Waiting Then Return
         IsServerSide = True
-        ServerPort = Port
-        Dim GenerateRandomCode =
-        Function() As String
-            Dim Result As String = ""
-            For i = 1 To 5
-                Result &= RandomInteger(0, 35).ConvertRadix(36)
-            Next
-            Return Result.Replace("O", "0").Replace("I", "1")
-        End Function
-        NetworkName = $"P{ServerPort.ConvertRadix(16).PadLeft(4, "0"c)}-{GenerateRandomCode()}"
-        NetworkSecret = GenerateRandomCode()
-        DiscoverNodeID = -1
-        Logger.Info($"尝试创建房间，网络名 {NetworkName}，网络密码 {NetworkSecret}，端口 {ServerPort}")
-        '启动
+        ServerPort = port
+        NetworkName = $"P{port:X4}-{RandomCode(5)}"
+        NetworkSecret = RandomCode(20)
         ChangeState(LinkStates.Loading)
     End Sub
+
+    ''' <summary>读取 Fork 仓库中的共享节点。单条记录损坏时继续处理后面的记录。</summary>
+    Private Function LoadCommunityPeers() As List(Of String)
+        Dim result As New List(Of String)
+        Try
+            Dim raw = NetRequestByClientRetry(NodeListUrl, RequireJson:=True)
+            Dim entries = raw.DeserializeJson(Of JArray)()
+            For Each entry As JToken In entries
+                Try
+                    If entry.Type <> JTokenType.Object Then Continue For
+                    Dim address = entry("address")?.ToString().Trim()
+                    Dim name = entry("name")?.ToString().Trim()
+                    Dim contributor = entry("contributor")?.ToString().Trim()
+                    If String.IsNullOrWhiteSpace(address) OrElse String.IsNullOrWhiteSpace(name) OrElse String.IsNullOrWhiteSpace(contributor) Then Continue For
+                    Dim endpoint As Uri = Nothing
+                    If Not Uri.TryCreate(address, UriKind.Absolute, endpoint) OrElse endpoint.Port < 1 Then Continue For
+                    If Not {"tcp", "udp", "quic", "ws", "wss"}.Contains(endpoint.Scheme.ToLowerInvariant()) Then Continue For
+                    result.Add(address)
+                Catch ex As Exception
+                    Logger.Warn(ex, "跳过损坏的联机节点记录")
+                End Try
+            Next
+        Catch ex As Exception
+            Logger.Warn(ex, "读取 GitHub 联机节点列表失败")
+        End Try
+        Return result.Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToList()
+    End Function
 
     '加入
     Private Shared LastCode As String = Nothing
@@ -138,48 +175,27 @@ Public Class PageLinkMain
             Return
         End If
         Code = FixCodeFormat(Code)
-        Logger.Info($"实际使用的邀请码：{Code}")
-        '基础信息
+        If LinkState <> LinkStates.Waiting Then Return
         IsServerSide = False
-        ServerPort = Code.Substring(1, 4).Upper.ConvertRadix(16, 10)
+        ServerPort = Convert.ToInt32(Code.Substring(1, 4), 16)
         NetworkName = Code.Substring(0, 11)
-        NetworkSecret = Code.Substring(12, 5)
-        If Code.Substring(20, 3) = "000" Then
-            DiscoverNodeID = -2
-        Else
-            DiscoverNodeID = Code.Substring(20, 3).Upper.ConvertRadix(16, 10)
-        End If
-        Logger.Info($"尝试加入房间，网络名 {NetworkName}，网络密码 {NetworkSecret}，端口 {ServerPort}，发现节点 {DiscoverNodeID}")
-        '启动
+        NetworkSecret = Code.Substring(12, 20)
+        UsesCustomPeer = Code.EndsWith("000", StringComparison.Ordinal)
         LastCode = Code
         ChangeState(LinkStates.Loading)
     End Sub
+
     Public Shared Function ValidateCodeFormat(Code As String) As String
-        If Code Is Nothing Then Return "邀请码为空！"
+        If String.IsNullOrWhiteSpace(Code) Then Return "请输入邀请码。"
         Code = FixCodeFormat(Code)
-        '判断类型
-        If Not (Code.Length >= 14 AndAlso Code(0) = "P"c AndAlso Code(5) = "-"c AndAlso Code(11) = "-"c) Then
-            If Code.StartsWithF("U/") Then 'HMCL
-                Return "请让房主使用 PCL 创建房间！"
-            ElseIf Code.Length = 10 Then 'PCL CE
-                Return "请让房主使用非社区版的 PCL 创建房间！"
-            Else
-                Return "邀请码有误，请让房主使用 PCL 创建房间！"
-            End If
-        End If
-        '校验版本
-        If Code.Length >= 23 AndAlso Code(17) = "-"c AndAlso
-            Val(Code.Substring(18, 2)) > INVITE_CODE_VERSION Then Return "你的 PCL 版本太老了，请在更新 PCL 之后再联机！"
+        If Not Regex.IsMatch(Code, InvitePattern, RegexOptions.CultureInvariant) Then Return "请使用相同版本的 PCL BA 修改版，并粘贴完整邀请码。"
+        If Convert.ToInt32(Code.Substring(1, 4), 16) < 1024 Then Return "邀请码中的游戏端口无效。"
         Return Nothing
     End Function
+
     Private Shared Function FixCodeFormat(Code As String) As String
-        Code = Code.Between("【", "】").Between("[", "]") '从完整消息中提取
-        Code = Code.Upper.Replace("O", "0").Replace("I", "1") '输入修正
-        '版本 1 兼容
-        If Code.Length >= 17 AndAlso (Code.Length < 23 OrElse (Code.Length >= 18 AndAlso Code(17) <> "-"c)) Then
-            Code = Code.Substring(0, 17) & "-0105E"
-        End If
-        Return Code
+        Dim match = Regex.Match(Code, "[【\[]([^】\]]+)[】\]]")
+        Return If(match.Success, match.Groups(1).Value, Code).Trim().ToUpperInvariant().Replace("O", "0").Replace("I", "1")
     End Function
 
     '自动加入
@@ -266,7 +282,7 @@ Public Class PageLinkMain
 
     '点击重试
     Private Sub CardLoad_MouseLeftButtonUp() Handles CardLoad.MouseLeftButtonUp
-        ChangeState(LinkStates.Loading)
+        If LinkState = LinkStates.Failed Then ChangeState(LinkStates.Loading)
     End Sub
 
     '进度条
@@ -303,11 +319,10 @@ Public Class PageLinkMain
         'UI 更新
         If IsServerSide Then
             LabFinishTitle.Text = "已创建房间"
-            LabFinishDesc.Text = $"把邀请码发给朋友，让大家加入房间吧！{vbCrLf}邀请码：{GetInviteCode()}"
+            LabFinishDesc.Text = $"只将邀请码发给信任的朋友。{vbCrLf}邀请码：{GetInviteCode()}"
             BtnFinishExit.Text = "关闭"
             BtnFinishPing.ToolTip = "网络延迟"
             BtnFinishCopy.Visibility = Visibility.Visible
-            Copy() '立即复制邀请码
             '下边栏
             BtnFinishPort.Visibility = Visibility.Visible
             LabFinishPort.Visibility = Visibility.Visible
@@ -316,7 +331,7 @@ Public Class PageLinkMain
             LabFinishPort.Text = ServerPort
         Else
             LabFinishTitle.Text = "已加入房间"
-            LabFinishDesc.Text = $"在多人游戏页面的最下方就能找到联机房间！{vbCrLf}注意：使用离线登录时不要手动输入 IP！"
+            LabFinishDesc.Text = $"请在「多人游戏」页面选择 PCL 联机房间。{vbCrLf}注意：使用离线登录时不要手动输入 IP！"
             BtnFinishExit.Text = "离开"
             BtnFinishPing.ToolTip = "与房主的延迟"
             BtnFinishCopy.Visibility = Visibility.Collapsed
@@ -357,14 +372,12 @@ Public Class PageLinkMain
 
     '复制邀请码
     Private Sub Copy() Handles BtnFinishCopy.Click
-        Dim CodeText As String = $"在 PCL 启动器中输入邀请码【{GetInviteCode()}】，即可加入联机房间！"
+        Dim CodeText As String = $"在 PCL BA 修改版中输入邀请码【{GetInviteCode()}】，即可加入联机房间！"
         ClipboardSet(CodeText, False)
-        Settings.Set("LinkLastAutoJoinInviteCode", CodeText)
         Hint("已复制邀请码！", HintType.Green)
     End Sub
     Private Function GetInviteCode() As String
-        Return $"{NetworkName}-{NetworkSecret}-{INVITE_CODE_VERSION.ToString.PadLeft(2, "0"c)}{ _
-            If(DiscoverNodeID = -1, 0, DiscoverNodeID).ConvertRadix(16).PadLeft(3, "0"c)}"
+        Return $"{NetworkName}-{NetworkSecret}-03{If(UsesCustomPeer, "000", "FFF")}"
     End Function
 
     '复制 IP
@@ -382,7 +395,7 @@ Public Class PageLinkMain
     ''' <summary>
     ''' EasyTier 所在的文件夹路径，以 \ 结尾。
     ''' </summary>
-    Private PathEasyTier As String = Paths.AppDataThenName & "EasyTier\"
+    Private ReadOnly PathEasyTier As String = Paths.AppDataThenName & "EasyTier\PCL-BA-2.6.4\"
     ''' <summary>
     ''' 当前是服务端还是客户端。
     ''' </summary>
@@ -405,10 +418,10 @@ Public Class PageLinkMain
     ''' </summary>
     Private ClientAddress As String = Nothing
     ''' <summary>
-    ''' 发现节点的 ID。
-    ''' 若必须设定自定义节点则为 -2；若等待选择则为 -1；选择回退节点则为 0；否则为对应节点的 ID。
+    ''' 双方须使用相同类型的发现节点，邀请码不携带外部地址。
     ''' </summary>
-    Private DiscoverNodeID As Integer = -1
+    Private UsesCustomPeer As Boolean
+    Private RoomPeers As List(Of String)
     ''' <summary>
     ''' 网络信息。
     ''' </summary>
@@ -423,130 +436,115 @@ Public Class PageLinkMain
         New LoaderTask(Of Integer, Integer)("启动联机模块", AddressOf InitLaunch) With {.ProgressWeight = 50}
     })
 
-    '1. 获取服务器配置
+    Private Const ModuleVersion As String = "2.6.4"
+    Private ArchivePath As String
+    Private ArchiveHash As String
+    Private Architecture As String
+
     Private Sub InitConfig(Task As LoaderTask(Of Integer, Integer))
-        UpdateLoadingPage("正在联网获取配置……", "联网获取配置")
-        If VersionBranchMain <> "Official" Then
-            Throw New Exception($"$开源版无法联网获取配置。{vbCrLf}你可以在 PCL 官方版的缓存文件夹下查看 ServerConfig 的当前内容， 并在代码中进行相应修改。")
+        UpdateLoadingPage("正在检查联机设置……", "检查联机设置")
+        If IsServerSide AndAlso Not NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(Function(ep) ep.Port = ServerPort) Then
+            Throw New Exception($"$端口 {ServerPort} 没有正在监听的游戏。请先在 Minecraft 中对局域网开放，并确认端口号。")
         End If
-        ServerLoader.WaitForExit(LoaderToSyncProgress:=Task)
-        If ServerConfig Is Nothing Then Throw New Exception("无法从服务器获取配置")
-        '检查是否已禁用联机功能
-        Dim DisableReason = ServerConfig("Link")?("DisableReason2")?.ToString
-        If Not String.IsNullOrEmpty(DisableReason) Then Throw New Exception("$" & DisableReason) 'TODO: 可能不会显示错误原因？
-        If CType(ServerConfig("Link"), JObject).ContainsKey("MinVersionCode") AndAlso
-           VersionCode < ServerConfig("Link")("MinVersionCode").ToObject(Of Integer) Then
-            Throw New Exception("$你的 PCL 版本太老了，请在更新 PCL 之后再联机！")
-        End If
-    End Sub
-
-    '2. 获取需要下载的文件
-    Private ServerVersion As Integer
-    Private Sub InitPrepareDownload(Task As LoaderTask(Of Integer, List(Of NetFile)))
-        '获取 CPU 架构
-        UpdateLoadingPage("正在获取 CPU 架构……", "获取 CPU 架构")
-        Dim Architecture As String = GetType(String).Assembly.GetName().ProcessorArchitecture
-        Select Case Architecture
-            Case ProcessorArchitecture.X86
-                Architecture = "i686"
-            Case ProcessorArchitecture.Amd64
-                Architecture = "x86_64"
-            Case ProcessorArchitecture.Arm
-                Architecture = "arm64"
-            Case Else
-                Logger.Warn($"CPU 是不支持的 {Architecture} 架构，这可能会导致联机模块无法启动！")
-                Architecture = "arm64"
-        End Select
-        Logger.Info($"CPU 架构：{Architecture}")
-        Telemetry("联机开始")
-        '检查 EasyTier 版本
-        UpdateLoadingPage("正在检查联机模块版本……", "检查联机模块版本")
-        If Not (FileUtils.Exists(PathEasyTier & "联机模块 CLI.exe") AndAlso FileUtils.Exists(PathEasyTier & "联机模块.exe") AndAlso
-                FileUtils.Exists(PathEasyTier & "Packet.dll")) Then
-            Settings.Set("LinkEasyTierVersion", -1)
-        End If
-        Dim LocalVersion As Integer = Settings.Get(Of Integer)("LinkEasyTierVersion")
-        ServerVersion = ServerConfig("Link")("EasyTierVersion")
-        Dim RequiredFiles As New List(Of NetFile)
-        Logger.Info($"EasyTier 本地版本：{LocalVersion}，需求版本：{ServerVersion}")
-        If LocalVersion < ServerVersion Then
-            RequiredFiles.Add(New NetFile(
-                ServerConfig("Link")("Downloads").Select(Function(UrlEntry) UrlEntry.ToString.Replace("{arch}", Architecture)),
-                PathEasyTier & "EasyTier.zip",
-                New FileChecker With {.MinSize = 1024 * 1024 * 2}))
-        End If
-        '开始下载
-        UpdateLoadingPage("正在下载联机模块……", "下载联机模块")
-        Task.Output = RequiredFiles
-    End Sub
-
-    '3. 启动联机模块
-    Private Sub InitLaunch(Task As LoaderTask(Of Integer, Integer))
-        '解压文件
-        UpdateLoadingPage("正在解压联机模块……", "解压联机模块")
-        If FileUtils.Exists(PathEasyTier & "EasyTier.zip") Then
-            '解压
-            Dim ExtractPath As String = RequestTaskTempFolder()
-            'FileUtils.ExtractToDirectory(PathEasyTier & "EasyTier.zip", ExtractPath,
-            '    progressHandler:=Sub(Percentage) Task.Progress = Percentage * 0.05)
-            DirectoryUtils.Copy(DirectoryUtils.EnumerateDirectories(ExtractPath, True).First, PathEasyTier)
-            '重命名
-            FileUtils.Move(PathEasyTier & "easytier-core.exe", PathEasyTier & "联机模块.exe")
-            FileUtils.Move(PathEasyTier & "easytier-cli.exe", PathEasyTier & "联机模块 CLI.exe")
-            '清理
-            FileUtils.Delete(PathEasyTier & "EasyTier.zip")
-            Settings.Set("LinkEasyTierVersion", ServerVersion)
-        End If
-        Task.Progress = 0.07
-        '获取节点列表
-        UpdateLoadingPage("正在获取节点列表……", "获取节点列表")
-        Dim RawPeers As List(Of String)
-        Dim CustomPeers As String = Settings.Get(Of String)("LinkCustomPeer")
-        If String.IsNullOrWhiteSpace(CustomPeers) Then
-            If DiscoverNodeID = -2 AndAlso Not IsServerSide Then
-                Panic("未填写自定义节点设置", $"$你必须在 {vbLQ}自定义节点{vbRQ} 设置中填写与房主相同的内容，{vbCrLf}才能进入该房间！")
-                Return
-            End If
-            RawPeers = GetTargetPeers()
-        Else
-            If DiscoverNodeID <> -2 AndAlso Not IsServerSide Then Hint("房主可能没有使用自定义节点设置，请确认你们的自定义节点设置是否一致！")
-            RawPeers = CustomPeers.Split("，,".ToCharArray).Select(Function(p) p.Trim).Where(Function(p) Not String.IsNullOrEmpty(p)).ToList()
-            Logger.Info($"使用自定义节点：{CustomPeers}")
-        End If
-        Task.Progress = 0.13
-        '获取空闲端口
-        UpdateLoadingPage("正在启动联机模块……", "启动联机模块")
-        Dim FreePorts = FindFreePorts(5, ServerPort)
-        ClientPort = FreePorts(0)
-        RPCPort = FreePorts(1)
-        Dim ListenersPort As Integer = FreePorts(2) '它会占用【当前、当前 +1、当前 +2】共三个端口
-        '获取启动参数
-        Dim Arguments As String = ServerConfig("Link")("Argument")
-        Arguments += $" --network-name={NetworkName} --network-secret={NetworkSecret} --listeners {ListenersPort} --rpc-portal {RPCPort} --private-mode true"
-        Dim HostName = If(IsServerSide, "Server-", "Client-") & Identify.GetStableHashCode().ConvertRadix(36).TrimStart("-"c).EnsureLength("0", 6)
+        Dim custom = Settings.Get(Of String)("LinkCustomPeer")
+        Dim configured = Not String.IsNullOrWhiteSpace(custom)
         If IsServerSide Then
-            Arguments += $" -i 10.114.114.114 --hostname={HostName} --tcp-whitelist={ServerPort} --udp-whitelist={ServerPort}"
-        Else
-            Arguments += $" -d --hostname={HostName} --tcp-whitelist=0 --udp-whitelist=0"
-            '端口转发
-            ClientAddress = $"localhost:{ClientPort}"
-            Arguments += $" --port-forward tcp://[{IPAddress.IPv6Loopback}]:{ClientPort}/10.114.114.114:{ServerPort}"
-            Arguments += $" --port-forward udp://[{IPAddress.IPv6Loopback}]:{ClientPort}/10.114.114.114:{ServerPort}"
-            Arguments += $" --port-forward tcp://{IPAddress.Loopback}:{ClientPort}/10.114.114.114:{ServerPort}"
-            Arguments += $" --port-forward udp://{IPAddress.Loopback}:{ClientPort}/10.114.114.114:{ServerPort}"
+            UsesCustomPeer = configured
+        ElseIf configured <> UsesCustomPeer Then
+            Throw New Exception("$房主与本机的节点设置不同，请在「设置 → 联机」中使用相同的节点。")
         End If
-        For Each Peer As String In RawPeers
-            Arguments += $" -p=""{Peer}"""
+        RoomPeers = If(configured,
+                       custom.Split("，,".ToCharArray()).Select(Function(p) p.Trim()).Where(Function(p) p.Length > 0).Distinct().ToList(),
+                       LoadCommunityPeers())
+        If RoomPeers.Count = 0 OrElse RoomPeers.Count > 12 Then Throw New Exception("$请填写 1 至 12 个有效的 EasyTier 节点。")
+        For Each address In RoomPeers
+            Dim endpoint As Uri = Nothing
+            If Not Regex.IsMatch(address, "^(tcp|udp|ws|wss|quic)://([a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\]):[0-9]{1,5}$") OrElse
+               Not Uri.TryCreate(address, UriKind.Absolute, endpoint) OrElse endpoint.Port <= 0 Then
+                Throw New Exception("$联机节点格式错误，请使用 tcp://主机名:端口 这样的地址，多个节点用逗号分隔。")
+            End If
         Next
-        If Settings.Get(Of Integer)("LinkLatencyMode") = 1 Then Arguments += " --latency-first"
-        '启动进程
-        ProcessStart(Arguments)
+    End Sub
+
+    Private Sub InitPrepareDownload(Task As LoaderTask(Of Integer, List(Of NetFile)))
+        UpdateLoadingPage("正在检查 EasyTier 模块……", "检查联机模块")
+        Select Case Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE")?.ToUpperInvariant()
+            Case "ARM64"
+                Architecture = "arm64"
+                ArchiveHash = "37023f8a3451c9234b17ee2089a03dc344ce90d803b5b359cb6c46682b0549b4"
+            Case "AMD64"
+                Architecture = "x86_64"
+                ArchiveHash = "27af91e270e554709b048bd32327fefd2dfce5062ae1e8701af7550c6f525f84"
+            Case Else
+                Throw New Exception("$联机模块需要 x64 或 ARM64 版 Windows。")
+        End Select
+        Dim package = $"easytier-windows-{Architecture}-v{ModuleVersion}.zip"
+        Dim checker As New FileChecker With {.Hash = ArchiveHash}
+        Dim files As New List(Of NetFile)
+        Directory.CreateDirectory(PathEasyTier)
+        ArchivePath = Path.Combine(Paths.Base, "EasyTier", package)
+        If Not File.Exists(ArchivePath) Then
+            ArchivePath = Path.Combine(PathEasyTier, package)
+            If checker.Check(ArchivePath) IsNot Nothing Then
+                UpdateLoadingPage("正在下载 EasyTier 联机模块……", "下载联机模块")
+                files.Add(New NetFile({$"https://github.com/EasyTier/EasyTier/releases/download/v{ModuleVersion}/{package}"}, ArchivePath, checker))
+            End If
+        End If
+        Task.Output = files
+    End Sub
+
+    '校验与解压使用同一个只读句柄。只需要核心和 CLI，不安装驱动或服务。
+    Private Sub PrepareExecutables()
+        Using source = File.OpenRead(ArchivePath), sha = SHA256.Create()
+            Dim digest = BitConverter.ToString(sha.ComputeHash(source)).Replace("-", "")
+            If Not digest.Equals(ArchiveHash, StringComparison.OrdinalIgnoreCase) Then
+                Throw New Exception($"$EasyTier 下载包校验失败，请移除后重试：{ArchivePath}")
+            End If
+            source.Position = 0
+            Using archive As New ZipArchive(source, ZipArchiveMode.Read)
+                For Each name As String In {"easytier-cli.exe", "easytier-core.exe"}
+                    Dim entry = archive.GetEntry($"easytier-windows-{Architecture}/{name}")
+                    If entry Is Nothing Then Throw New InvalidDataException("EasyTier 下载包不完整")
+                    Dim target = Path.Combine(PathEasyTier, name)
+                    If File.Exists(target) Then
+                        Using local = File.OpenRead(target), original = entry.Open()
+                            If sha.ComputeHash(local).SequenceEqual(sha.ComputeHash(original)) Then Continue For
+                        End Using
+                    End If
+                    entry.ExtractToFile(target, True)
+                Next
+            End Using
+        End Using
+    End Sub
+
+    Private Sub InitLaunch(Task As LoaderTask(Of Integer, Integer))
+        UpdateLoadingPage("正在校验联机模块……", "校验联机模块")
+        PrepareExecutables()
+        Task.Progress = 0.1
+        UpdateLoadingPage("正在启动联机模块……", "启动联机模块")
+        Dim freePorts = FindFreePorts(2, ServerPort)
+        ClientPort = freePorts(0)
+        RPCPort = freePorts(1)
+        Dim arguments = $"--no-tun --no-listener --bind-device false --private-mode true --rpc-portal 127.0.0.1:{RPCPort} --udp-whitelist=0"
+        arguments &= $" --network-name={NetworkName} --hostname={If(IsServerSide, "Server", "Client")}-{RandomCode(6)}"
+        If IsServerSide Then
+            arguments &= $" -i 10.114.114.114 --tcp-whitelist={ServerPort}"
+        Else
+            ClientAddress = $"127.0.0.1:{ClientPort}"
+            arguments &= $" -d --tcp-whitelist=0 --port-forward tcp://{ClientAddress}/10.114.114.114:{ServerPort}"
+        End If
+        For Each address In RoomPeers
+            arguments &= $" -p {address}"
+        Next
+        If Settings.Get(Of Integer)("LinkLatencyMode") = 1 Then arguments &= " --latency-first"
+        ProcessStart(arguments, Task)
         Task.Progress = 0.15
         '等待连接
         Dim TimeoutCounter As Integer = 0
         Do
             Thread.Sleep(500) '为避免还没启动好先跑 CLI 了，先等半秒
             '刷新信息
+            If Task.IsCanceled Then Throw New OperationCanceledException()
             CheckCrash()
             RefreshPeerLoader.WaitForExit(IsForceRestart:=True)
             '查找目标节点
@@ -577,12 +575,13 @@ Public Class PageLinkMain
             Else '进度停滞超过 30s
                 Select Case PeerCount
                     Case -1 'CLI 无返回
-                        Panic("无法启动联机模块", "近期日志：" & vbCrLf & LogHistory.Join(vbCrLf))
-                    Case 0 'CLI 有返回，但未连接到任何节点
-                        Panic("无法连接到节点", $"请检查你的网络环境是否良好。")
+                        Panic("无法启动联机模块", "无法读取 EasyTier 状态，请检查联机模块是否可用。")
+                    Case 0 '没有连接到共享节点
+                        Panic("无法连接到节点", "请检查网络，或在「设置 → 联机」更换共享节点。")
                     Case Else '已连接到节点，但未连接到房主
                         Panic("无法连接到房主", $"可能的原因：{vbCrLf}- 你或者房主的网络环境不佳{vbCrLf}- 房主已关闭房间{vbCrLf}- 邀请码输错了")
                 End Select
+                Return
             End If
         Loop Until Task.IsCanceled
         If Task.IsCanceled Then Throw New OperationCanceledException
@@ -597,102 +596,6 @@ Public Class PageLinkMain
             Thread.Sleep(100)
         Next
     End Sub
-    ''' <summary>
-    ''' 从在线配置和 API 获取需要连接的节点列表，并更新发现节点 ID。
-    ''' 根据发现节点 ID，会有以下行为变化：
-    '''   -1：作为房主，根据负载均衡选择一个发现节点。
-    '''   0：作为加入者，但邀请码未提供发现节点 ID，使用回退发现节点。
-    '''   >0：作为加入者，根据 ID 选择对应的发现节点；如果没有，使用回退发现节点。
-    ''' </summary>
-    Private Function GetTargetPeers() As List(Of String)
-        Dim FinalPeers As New List(Of String), FinalDiscoverID As Integer = -1
-        Dim FallbackDiscoverID = ServerConfig("Link")("DiscoverPeerId").ToObject(Of Integer)
-        Dim FallbackDiscoverAddress As String = ServerConfig("Link")("DiscoverPeer").ToString()
-        Try
-            '从 API 获取节点列表
-            Dim RawNodes As JObject
-            Dim IsFallbackRawList As Boolean = False
-            Try
-                RawNodes = NetRequestByClient("https://uptime.easytier.cn/api/nodes?page=1&per_page=1000", RequireJson:=True).DeserializeJson()
-            Catch exx As Exception
-                Logger.Warn(exx, "从源站获取节点列表失败，将使用 CDN 缓存")
-                RawNodes = NetRequestByClientRetry("https://easytier.meloong.com/?page=1&per_page=1000", RequireJson:=True).DeserializeJson()
-                IsFallbackRawList = True
-            End Try
-            '分析节点列表
-            Dim Nodes As New List(Of JObject) '负载会添加在 load 字段上
-            Dim BlackList As List(Of String) = ServerConfig("Link")("PeersBlackList").Select(Function(p) p.ToString).ToList()
-            For Each Node As JObject In RawNodes("data")("items")
-                '状态检查
-                Dim ID = Node("id").ToObject(Of Integer)
-                If Not Node("is_active").ToObject(Of Boolean) OrElse Not Node("is_approved").ToObject(Of Boolean) Then Continue For
-                If ID = DiscoverNodeID Then GoTo ForcedPass '若为指定的发现节点，忽略后续检查
-                If ID = FallbackDiscoverID Then Continue For '不主动选取回退发现节点
-                If BlackList.Contains(Node("address").ToString) Then Continue For 'ServerConfig 黑名单
-                If Node("usage_percentage").ToObject(Of Double) = 0 AndAlso RandomInteger(1, 100) <> 1 Then Continue For '或许节点有问题才导致是 0 负载，让它只有 1% 概率被选中
-                '标签检查
-                Dim Tags = Node("tags").Select(Function(t) t.ToString).ToList
-                If Not Tags.Contains("国内") OrElse Not Tags.Contains("MC中继") Then Continue For
-                '计算负载并加入列表
-ForcedPass:
-                Dim Load As Double = Node("usage_percentage").ToObject(Of Double) '负载
-                Load *= 110 - Node("health_percentage_24h").ToObject(Of Double) '可用率
-                Node("load") = Load
-                Nodes.Add(Node)
-            Next
-            '排序
-            If Not IsFallbackRawList Then
-                Nodes = Nodes.OrderBy(Function(n) n("load").ToObject(Of Double)).ToList() '按负载从低到高排序
-            Else
-                Nodes = Nodes.Shuffle().ToList() '回退到 CDN 缓存时，由于负载数据可能过期，直接随机选择
-            End If
-            '选取发现节点
-            Dim SelectedDiscoverNode As JObject = Nothing
-            If DiscoverNodeID = -1 Then '-1：作为房主，根据负载均衡选择一个发现节点
-                SelectedDiscoverNode = Nodes.FirstOrDefault(Function(n) Not n("allow_relay").ToObject(Of Boolean))
-            ElseIf DiscoverNodeID > 0 Then '>0：作为加入者，根据 ID 选择对应的发现节点；如果没有，使用回退发现节点
-                SelectedDiscoverNode = Nodes.FirstOrDefault(Function(n) n("id").ToObject(Of Integer) = DiscoverNodeID)
-                If SelectedDiscoverNode Is Nothing Then
-                    Logger.Warn($"未找到 ID {DiscoverNodeID} 的发现节点")
-                    Panic("房间已过期", "请让房主重新创建房间！")
-                    Throw New OperationCanceledException
-                End If
-            End If
-            If SelectedDiscoverNode Is Nothing Then '使用回退发现节点
-                SelectedDiscoverNode = New JObject From {{"address", FallbackDiscoverAddress}, {"id", FallbackDiscoverID}}
-                Logger.Warn("将使用回退发现节点")
-            End If
-            FinalPeers.Add(SelectedDiscoverNode("address").ToString())
-            FinalDiscoverID = SelectedDiscoverNode("id").ToObject(Of Integer)
-            Logger.Info($"发现节点：{SelectedDiscoverNode("address")} (ID: {FinalDiscoverID})")
-            '选取中继节点
-            If ModeDebug OrElse Not IsServerSide Then '房主只连接发现节点，不连接中继节点
-                Dim RelayCount As Integer = ServerConfig("Link")("RandomPeer").ToObject(Of Integer)
-                Dim RelayNodes = Nodes.Where(Function(n) n("allow_relay").ToObject(Of Boolean)).ToList()
-                If RelayNodes.Count < RelayCount Then Throw New Exception($"可用的中继节点数量不足，需要 {RelayCount} 个，实际 {RelayNodes.Count} 个")
-                FinalPeers.AddRange(RelayNodes.Take(RelayCount).Select(Function(n) n("address").ToString()))
-            End If
-        Catch ex As Exception
-            ex.ThrowIfCanceled()
-            Logger.Error(ex, "获取节点列表失败，联机质量可能受到影响", LogBehavior.Toast)
-            FinalPeers.AddRange(ServerConfig("Link")("Peers").Select(Function(p) p.ToString))
-            If FinalDiscoverID <= 0 Then
-                FinalPeers.Add(FallbackDiscoverAddress)
-                FinalDiscoverID = FallbackDiscoverID
-            End If
-        End Try
-        '版本 1 兼容
-        If CType(ServerConfig("Link"), JObject).ContainsKey("EnableForcedPeer") Then
-            FinalPeers.Add("tcp://mc1.easytier.cn:55558")
-            If FinalDiscoverID <= 0 Then FinalDiscoverID = 94
-        End If
-        '强制添加的节点
-        FinalPeers.AddRange(ServerConfig("Link")("MandatoryPeers").Select(Function(p) p.ToString))
-        '结束
-        DiscoverNodeID = FinalDiscoverID
-        Return FinalPeers.Distinct.ToList
-    End Function
-
 #End Region
 
 #Region "进程与日志"
@@ -700,40 +603,24 @@ ForcedPass:
     ''' <summary>
     ''' EasyTier Core 进程。
     ''' </summary>
-    Private Shared ProcessCore As Process
-    Private Shared ProcessOutputHandle As AutoResetEvent, ProcessErrorHandle As AutoResetEvent
+    Private ProcessCore As Process
+    Private ReadOnly ProcessLock As New Object
 
-    ''' <summary>
-    ''' 若程序正在运行，则结束程序进程。
-    ''' 即使失败也不会抛出异常。
-    ''' </summary>
-    Public Shared Sub ProcessStop()
-        Try
-            '关闭未捕获的进程
-            For Each ProcessObject In Process.GetProcesses
-                If ProcessObject.Id = ProcessCore?.Id Then Continue For
-                If ProcessObject.ProcessName <> "联机模块" AndAlso ProcessObject.ProcessName <> "联机模块 CLI" Then Continue For
-                Try
-                    Logger.Info($"停止残留的联机模块，PID：{ProcessObject.Id}，进程名：{ProcessObject.ProcessName}")
-                    ProcessObject.Kill()
-                    ProcessObject.Close()
-                Catch exx As Exception
-                    Logger.Warn(exx, $"结束进程失败（{ProcessObject.ProcessName}，PID {ProcessObject.Id}）")
-                End Try
-            Next
-            '关闭由自身启动的进程
-            If ProcessCore IsNot Nothing AndAlso Not ProcessCore.HasExited Then
-                Logger.Info($"停止所启动的联机模块，PID：{ProcessCore.Id}")
-                ProcessCore.Kill()
-                ProcessCore.Close()
+    Private Sub ProcessStop()
+        SyncLock ProcessLock
+            If ProcessCore Is Nothing Then Return
+            Try
+                If Not ProcessCore.HasExited Then
+                    ProcessCore.Kill()
+                    ProcessCore.WaitForExit(2000)
+                End If
+            Catch ex As Exception
+                Logger.Warn(ex, "停止联机模块失败")
+            Finally
+                ProcessCore.Dispose()
                 ProcessCore = Nothing
-            End If
-            '释放资源
-            ProcessOutputHandle?.Dispose()
-            ProcessErrorHandle?.Dispose()
-        Catch ex As Exception
-            Logger.Warn(ex, "停止联机模块失败")
-        End Try
+            End Try
+        End SyncLock
     End Sub
     ''' <summary>
     ''' 出现意外错误，给出错误信息并结束联机。
@@ -744,6 +631,7 @@ ForcedPass:
             Detail = $"监听端口失败。{vbCrLf}请点击重试，如果还是出现此错误，可以重启电脑解决。{vbCrLf}{vbCrLf}{Detail}"
         End If
         '显示信息
+        If LinkState = LinkStates.Waiting OrElse LinkState = LinkStates.Failed Then Return
         If LinkState = LinkStates.Loading Then
             FailReason = Brief
             LinkLoader.Failed(New Exception(Detail))
@@ -757,55 +645,42 @@ ForcedPass:
     ''' <summary>
     ''' 启动进程。
     ''' </summary>
-    Private Sub ProcessStart(Arguments As String)
-        Dim Info = New ProcessStartInfo With {
-            .FileName = PathEasyTier & "联机模块.exe",
-            .Arguments = Arguments,
+    Private Sub ProcessStart(arguments As String, task As LoaderTask(Of Integer, Integer))
+        Dim info As New ProcessStartInfo With {
+            .FileName = Path.Combine(PathEasyTier, "easytier-core.exe"),
+            .WorkingDirectory = PathEasyTier,
+            .Arguments = arguments,
+            .UseShellExecute = False,
+            .CreateNoWindow = True
+        }
+        '邀请码不写进命令行或日志。
+        info.EnvironmentVariables("ET_NETWORK_SECRET") = NetworkSecret
+        SyncLock ProcessLock
+            If task.IsCanceled OrElse LinkState <> LinkStates.Loading Then Throw New OperationCanceledException()
+            ProcessCore = Process.Start(info)
+        End SyncLock
+    End Sub
+
+    Private Function ReadPeerList(port As Integer) As JArray
+        Dim info As New ProcessStartInfo With {
+            .FileName = Path.Combine(PathEasyTier, "easytier-cli.exe"),
+            .WorkingDirectory = PathEasyTier,
+            .Arguments = $"-o json -p 127.0.0.1:{port} peer",
             .UseShellExecute = False,
             .CreateNoWindow = True,
-            .RedirectStandardError = True,
             .RedirectStandardOutput = True,
-            .StandardOutputEncoding = Encoding.UTF8,
-            .StandardErrorEncoding = Encoding.UTF8
+            .StandardOutputEncoding = Encoding.UTF8
         }
-        Logger.Info($"正在启动 EasyTier：{Arguments}")
-        ProcessCore = New Process With {.StartInfo = Info}
-        Dim LogLineHandler =
-        Sub(sender As Object, e As DataReceivedEventArgs, Handle As AutoResetEvent)
-            Try
-                If e.Data Is Nothing Then
-                    Handle.[Set]()
-                    Return
-                End If
-                ProcessLogLine(e.Data)
-            Catch unused As ObjectDisposedException
-            Catch ex As Exception
-                Logger.Warn(ex, "读取 EasyTier 信息失败")
-            End Try
-        End Sub
-        ProcessOutputHandle = New AutoResetEvent(False)
-        AddHandler ProcessCore.OutputDataReceived, Sub(sender, e) LogLineHandler(sender, e, ProcessOutputHandle)
-        ProcessErrorHandle = New AutoResetEvent(False)
-        AddHandler ProcessCore.ErrorDataReceived, Sub(sender, e) LogLineHandler(sender, e, ProcessErrorHandle)
-        ProcessCore.Start()
-        ProcessCore.BeginOutputReadLine()
-        ProcessCore.BeginErrorReadLine()
-    End Sub
-    Private Sub ProcessLogLine(Line As String)
-        '记录日志
-        Logger.Info(Line)
-        LogHistory.Enqueue(Line)
-        If LogHistory.Count >= 10 Then LogHistory.Dequeue()
-        '检查日志内容
-        If Line.ContainsIgnoreCase("new peer connection added") Then
-            Logger.Warn($"已建立连接：{If(Line.RegexSeek("(?<=remote_addr.+?"")[^""}]{3,}"), Line)}")
-            Update()
-        ElseIf Line.ContainsIgnoreCase("peer connection removed") Then
-            Logger.Warn($"已断开连接：{If(Line.RegexSeek("(?<=remote_addr.+?"")[^""}]{3,}"), Line)}")
-            Update()
-        End If
-    End Sub
-    Private LogHistory As New Queue(Of String)(10)
+        Using cli = Process.Start(info)
+            Dim output = cli.StandardOutput.ReadToEndAsync()
+            If Not cli.WaitForExit(3000) Then
+                cli.Kill()
+                Throw New TimeoutException("EasyTier CLI 响应超时")
+            End If
+            If cli.ExitCode <> 0 Then Throw New IOException("EasyTier CLI 未能读取房间状态")
+            Return JArray.Parse(output.GetAwaiter().GetResult())
+        End Using
+    End Function
 
 #End Region
 
@@ -871,7 +746,7 @@ ForcedPass:
             Double.TryParse(Info("lat_ms"), NumberStyles.Any, CultureInfo.InvariantCulture, Ping)
             Name = PeerName
             Relay = Info("cost").ToString.ContainsIgnoreCase("relay")
-            NATType = EnumUtils.FromString(Of NATTypes)(Info("nat_type"))
+            [Enum].TryParse(Info.Value(Of String)("nat_type"), True, NATType)
         End Sub
         Public Overrides Function ToString() As String
             Return $"{Type} - {Name} - Ping {Ping:0.0}ms [中继? {Relay}] - NAT {NATType}"
@@ -913,12 +788,9 @@ ForcedPass:
     Private RefreshPeerLoader As New LoaderTask(Of Integer, List(Of Peer))("EasyTier CLI", AddressOf RefreshPeer)
     Private Sub RefreshPeer()
         Try
-            Dim CliResult = "" 'StartProcessAndGetOutput(PathEasyTier & "联机模块 CLI.exe", $"-o json -p 127.0.0.1:{RPCPort} peer", 2000, Encoding:=Encoding.UTF8, PrintLog:=False)
-            '解析
-            If Not CliResult.Contains("lat_ms") Then Throw New Exception("CLI 调用失败：" & vbCrLf & CliResult)
-            If GetUuid() Mod If(ModeDebug, 23, 103) = 0 Then Logger.Info($"CLI 输出抽样：{vbCrLf}{CliResult}")
+            Dim port = RPCPort
             Dim NewPeers As New List(Of Peer)
-            For Each Line As JObject In CType(CliResult.DeserializeJson(), JArray)
+            For Each Line As JObject In ReadPeerList(port)
                 Try
                     Dim Peer = New Peer(Line)
                     If Peer.Type = Peer.Types.Self Then
@@ -931,6 +803,7 @@ ForcedPass:
                 End Try
             Next
             '完成
+            If port <> RPCPort OrElse LinkState = LinkStates.Waiting Then Return
             Peers = NewPeers
             FailCount = 0
         Catch ex As Exception
@@ -993,6 +866,7 @@ ForcedPass:
     Private Sub StartTimerThread() Handles Me.Loaded
         Static IsTimerStarted As Boolean = False
         If IsTimerStarted Then Return
+        IsTimerStarted = True
         RunInNewThread(
         Sub()
             Dim Counter As Integer = 0
@@ -1093,7 +967,7 @@ ForcedPass:
         '广播联机房间端口
         If Not IsServerSide Then
             Try
-                Static BroadcastSocket As New Socket(SocketType.Dgram, ProtocolType.Udp)
+                Static BroadcastSocket As New Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp)
                 BroadcastSocket.SendTo(
                     Encoding.UTF8.GetBytes($"[MOTD]PCL 联机房间[/MOTD][AD]{ClientPort}[/AD]"),
                     SocketFlags.None,
@@ -1107,8 +981,10 @@ ForcedPass:
     ''' 检查联机模块是否崩溃。
     ''' </summary>
     Private Sub CheckCrash()
-        If ProcessCore IsNot Nothing AndAlso Not ProcessCore.HasExited Then Return
-        Panic("联机模块已崩溃", "近期日志：" & vbCrLf & LogHistory.Join(vbCrLf))
+        SyncLock ProcessLock
+            If ProcessCore Is Nothing OrElse Not ProcessCore.HasExited Then Return
+        End SyncLock
+        Panic("联机模块已退出", "请检查联机节点设置，或重新创建房间。")
     End Sub
 
 #End Region

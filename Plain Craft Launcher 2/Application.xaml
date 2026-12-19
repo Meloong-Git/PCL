@@ -19,26 +19,43 @@
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
 
             <!-- 颜色表 -->
-            <SolidColorBrush x:Key="ColorBrush1">#343d4a</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrush2">#0b5bcb</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrush3">#1370f3</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrush4">#4890f5</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrush5">#96c0f9</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrush6">#d5e6fd</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrush7">#e0eafd</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrush8">#eaf2fe</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrushBg0">#96c0f9</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrushBg1">#bee0eafd</SolidColorBrush>
-            <Color x:Key="ColorObject1">#343d4a</Color>
-            <Color x:Key="ColorObject2">#0b5bcb</Color>
-            <Color x:Key="ColorObject3">#1370f3</Color>
-            <Color x:Key="ColorObject4">#4890f5</Color>
-            <Color x:Key="ColorObject5">#96c0f9</Color>
-            <Color x:Key="ColorObject6">#d5e6fd</Color>
-            <Color x:Key="ColorObject7">#e0eafd</Color>
-            <Color x:Key="ColorObject8">#eaf2fe</Color>
-            <Color x:Key="ColorObjectBg0">#96c0f9</Color>
-            <Color x:Key="ColorObjectBg1">#bee0eafd</Color>
+            <SolidColorBrush x:Key="BaYellow" Color="#FFD340" />
+            <SolidColorBrush x:Key="BaPaper" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="BaBorder" Color="#A4C7DD" />
+            <SolidColorBrush x:Key="BaDisabled" Color="#E1EAF0" />
+            <LinearGradientBrush x:Key="BaHeader" StartPoint="0,0" EndPoint="1,0">
+                <GradientStop Color="#243F61" Offset="0"/>
+                <GradientStop Color="#2D527C" Offset="0.65"/>
+                <GradientStop Color="#366F95" Offset="1"/>
+            </LinearGradientBrush>
+            <DrawingBrush x:Key="BaFragments" Viewport="0,0,112,56" ViewportUnits="Absolute" TileMode="Tile" Stretch="Fill">
+                <DrawingBrush.Drawing>
+                    <DrawingGroup>
+                        <GeometryDrawing Brush="#36FFFFFF" Geometry="M0 0H50L25 44Z M50 0H88L75 22Z"/>
+                        <GeometryDrawing Brush="#2272DAFF" Geometry="M25 44L50 0L75 44Z"/>
+                    </DrawingGroup>
+                </DrawingBrush.Drawing>
+            </DrawingBrush>
+            <SolidColorBrush x:Key="ColorBrush1">#2D4664</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrush2">#135D89</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrush3">#117CAB</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrush4">#269AC7</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrush5">#72DAFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrush6">#BBEAFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrush7">#EAF4FF</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrush8">#F4FAFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushBg0">#B6DFF5</SolidColorBrush>
+            <SolidColorBrush x:Key="ColorBrushBg1">#EEFFFFFF</SolidColorBrush>
+            <Color x:Key="ColorObject1">#2D4664</Color>
+            <Color x:Key="ColorObject2">#135D89</Color>
+            <Color x:Key="ColorObject3">#117CAB</Color>
+            <Color x:Key="ColorObject4">#269AC7</Color>
+            <Color x:Key="ColorObject5">#72DAFF</Color>
+            <Color x:Key="ColorObject6">#BBEAFF</Color>
+            <Color x:Key="ColorObject7">#EAF4FF</Color>
+            <Color x:Key="ColorObject8">#F4FAFF</Color>
+            <Color x:Key="ColorObjectBg0">#B6DFF5</Color>
+            <Color x:Key="ColorObjectBg1">#EEFFFFFF</Color>
             <SolidColorBrush x:Key="ColorBrushGray1">#404040</SolidColorBrush>
             <SolidColorBrush x:Key="ColorBrushGray2">#737373</SolidColorBrush>
             <SolidColorBrush x:Key="ColorBrushGray3">#8c8c8c</SolidColorBrush>
@@ -63,7 +80,7 @@
             <SolidColorBrush x:Key="ColorBrushWhite" Color="#ffffff" />
             <SolidColorBrush x:Key="ColorBrushTransparent" Color="Transparent" />
             <SolidColorBrush x:Key="ColorBrushSemiTransparent">#01eaf2fe</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrushBackgroundTransparentSidebar" Color="#F1FFFFFF" />
+            <SolidColorBrush x:Key="ColorBrushBackgroundTransparentSidebar" Color="#EBEAF4FF" />
 
             <!-- Window -->
             <Style TargetType="{x:Type Window}" x:Key="MyWindow">

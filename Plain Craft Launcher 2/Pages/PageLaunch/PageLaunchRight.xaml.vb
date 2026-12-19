@@ -5,11 +5,20 @@ Public Class PageLaunchRight
 
     Private Sub Init() Handles Me.Loaded
         PanBack.ScrollToHome()
+        BaHome.Visibility = (Settings.Get(Of Integer)("UiCustomType") = 4).ToVisibility
+        BaInstance.SetBinding(TextBlock.TextProperty, New Binding("Text") With {.Source = FrmLaunchLeft.LabVersion})
+        BaShortcuts.SetBinding(VisibilityProperty, New Binding("Visibility") With {.Source = FrmMain.BtnTitleSelect1})
         PanLog.Visibility = ModeDebug.ToVisibility
         '快照版提示
         PanHint.Visibility =
             (BuildType <> BuildTypes.Release AndAlso VersionBranchMain = "Official" AndAlso
              CurrentRank < DonationRank.Rank23 AndAlso Not Settings.Get(Of Boolean)("HintSnapshot")).ToVisibility
+    End Sub
+
+    Private Sub OpenDownload(sender As Object, e As MouseButtonEventArgs) Handles BaVanilla.Click, BaPacks.Click, BaMods.Click
+        Dim target = If(sender Is BaVanilla, FormMain.PageSubType.DownloadInstall,
+                        If(sender Is BaPacks, FormMain.PageSubType.DownloadPack, FormMain.PageSubType.DownloadMod))
+        FrmMain.PageChange(FormMain.PageType.Download, target)
     End Sub
 
 #Region "主页"
@@ -242,6 +251,7 @@ Public Class PageLaunchRight
     Private Sub LoadContent(Content As String)
         Try
             SyncLock LoadContentLock
+                BaHome.Visibility = (Settings.Get(Of Integer)("UiCustomType") = 4).ToVisibility
                 '如果加载目标内容一致则不加载
                 Dim Hash = If(Content, "").GetStableHashCode()
                 If Hash = LoadedContentHash Then Return
@@ -258,7 +268,7 @@ Public Class PageLaunchRight
                 Do While Content.Contains("xmlns")
                     Content = Content.RegexReplace("xmlns[^""']*(""|')[^""']*(""|')", "").Replace("xmlns", "") '禁止声明命名空间
                 Loop
-                Content = "<StackPanel xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"" xmlns:sys=""clr-namespace:System;assembly=mscorlib"" xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml"" xmlns:local=""clr-namespace:PCL;assembly=Plain Craft Launcher 2"" xmlns:core=""clr-namespace:MeloongCore;assembly=MeloongCore"" xmlns:corewpf=""clr-namespace:MeloongCore.Wpf;assembly=MeloongCore.Wpf"">" & Content & "</StackPanel>"
+                Content = "<StackPanel xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"" xmlns:sys=""clr-namespace:System;assembly=mscorlib"" xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml"" xmlns:local=""clr-namespace:PCL;assembly=PCL-BA"" xmlns:core=""clr-namespace:MeloongCore;assembly=MeloongCore"" xmlns:corewpf=""clr-namespace:MeloongCore.Wpf;assembly=MeloongCore.Wpf"">" & Content & "</StackPanel>"
                 Logger.Info($"实例化：加载主页 UI 开始，最终内容长度：{Content.Count}")
                 PanCustom.Children.Add(GetObjectFromXML(Content))
                 '加载计时

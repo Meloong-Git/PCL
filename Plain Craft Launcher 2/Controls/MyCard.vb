@@ -64,10 +64,10 @@ Public Class MyCard
     'UI 建立
     Public Sub New()
         MainChrome = New MyDropShadow With {
-            .Margin = New Thickness(-3, -3, -3, -3 - GetWPFSize(1)), .ShadowRadius = 3, .Opacity = DropShadowIdleOpacity, .CornerRadius = New CornerRadius(5)}
+            .Margin = New Thickness(-3, -3, -3, -3 - GetWPFSize(1)), .ShadowRadius = 3, .Opacity = DropShadowIdleOpacity, .CornerRadius = New CornerRadius(8)}
         MainChrome.SetResourceReference(MyDropShadow.ColorProperty, "ColorObject1")
         Children.Insert(0, MainChrome)
-        MainBorder = New Border With {.Background = New SolidColorBrush(Color.FromArgb(245, 255, 255, 255)), .CornerRadius = New CornerRadius(5), .IsHitTestVisible = False}
+        MainBorder = New Border With {.Background = New SolidColorBrush(Color.FromArgb(249, 255, 255, 255)), .CornerRadius = New CornerRadius(8), .IsHitTestVisible = False}
         Children.Insert(1, MainBorder)
         MainGrid = New Grid
         Children.Add(MainGrid)
@@ -81,6 +81,18 @@ Public Class MyCard
             MainTextBlock = New TextBlock With {.HorizontalAlignment = HorizontalAlignment.Left, .VerticalAlignment = VerticalAlignment.Top, .Margin = New Thickness(15, 12, 0, 0), .FontWeight = FontWeights.Bold, .FontSize = 13, .IsHitTestVisible = False}
             MainTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "ColorBrush1")
             MainTextBlock.SetBinding(TextBlock.TextProperty, New Binding("Title") With {.Source = Me, .Mode = BindingMode.OneWay})
+            Dim accent As New Border With {
+                .Width = 4, .Height = 15, .CornerRadius = New CornerRadius(1),
+                .Margin = New Thickness(8, 14, 0, 0), .HorizontalAlignment = HorizontalAlignment.Left,
+                .VerticalAlignment = VerticalAlignment.Top, .IsHitTestVisible = False,
+                .RenderTransform = New SkewTransform(-10, 0)}
+            accent.SetResourceReference(Border.BackgroundProperty, "ColorBrush5")
+            Dim markerStyle As New Style(GetType(Border))
+            Dim emptyTitle As New DataTrigger With {.Binding = New Binding("Text") With {.Source = MainTextBlock}, .Value = ""}
+            emptyTitle.Setters.Add(New Setter(VisibilityProperty, Visibility.Collapsed))
+            markerStyle.Triggers.Add(emptyTitle)
+            accent.Style = markerStyle
+            MainGrid.Children.Add(accent)
             MainGrid.Children.Add(MainTextBlock)
         End If
         If CanSwap OrElse SwapControl IsNot Nothing Then

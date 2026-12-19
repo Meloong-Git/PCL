@@ -3,14 +3,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              FocusVisualStyle="{x:Null}" x:Name="PanBack"
              Focusable="True" UseLayoutRounding="False" SnapsToDevicePixels="False" Background="{StaticResource ColorBrushSemiTransparent}">
-    <Border CornerRadius="3" x:Name="PanFore" BorderThickness="1" BorderBrush="{DynamicResource ColorBrush1}" RenderTransformOrigin="0.5,0.5" Background="{StaticResource ColorBrushHalfWhite}">
-        <Border.RenderTransform>
-            <ScaleTransform />
-        </Border.RenderTransform>
-        <TextBlock TextOptions.TextFormattingMode="Display" SnapsToDevicePixels="True" TextTrimming="None" HorizontalAlignment="Center" x:Name="LabText" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" Foreground="{Binding Parent.BorderBrush, RelativeSource={RelativeSource Self}}" FontSize="13" IsHitTestVisible="False">
-            <TextBlock.RenderTransform>
-                <ScaleTransform />
-            </TextBlock.RenderTransform>
-        </TextBlock>
-    </Border>
+    <Grid x:Name="PanScale" RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform>
+            <ScaleTransform/>
+        </Grid.RenderTransform>
+        <Border x:Name="PanFore" Margin="2,0" CornerRadius="4" BorderThickness="1"
+                Background="{StaticResource BaPaper}" BorderBrush="{StaticResource BaBorder}"
+                IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+            <Border.RenderTransform>
+                <SkewTransform AngleX="-10"/>
+            </Border.RenderTransform>
+            <Image Name="Facet" Source="/PCL-BA;component/Images/BA/Image_AngleBtn_Deco.png"
+                   Stretch="Uniform" HorizontalAlignment="Right" Opacity="0.55" Visibility="Collapsed"/>
+        </Border>
+        <Border Name="TextHost" IsHitTestVisible="False">
+            <TextBlock TextOptions.TextFormattingMode="Display" SnapsToDevicePixels="True" TextTrimming="CharacterEllipsis"
+                       HorizontalAlignment="Center" x:Name="LabText" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+                       Margin="3,1" Foreground="{DynamicResource ColorBrush1}" FontWeight="SemiBold" FontSize="13" IsHitTestVisible="False">
+                <TextBlock.RenderTransform>
+                    <ScaleTransform />
+                </TextBlock.RenderTransform>
+            </TextBlock>
+        </Border>
+    </Grid>
 </Border>

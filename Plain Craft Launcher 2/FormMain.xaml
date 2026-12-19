@@ -4,8 +4,8 @@
     xmlns:local="clr-namespace:PCL"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
     x:Name="WindMain" x:Class="FormMain" Style="{StaticResource MyWindow}"
-    AllowDrop="True" Topmost="True" Title="Plain Craft Launcher　" AllowsTransparency="True" MinHeight="470" MinWidth="810" 
-    ScrollViewer.VerticalScrollBarVisibility="Disabled" Icon="/Plain Craft Launcher 2;component/Images/icon.ico" WindowStyle="None" 
+    AllowDrop="True" Topmost="True" Title="PCL-BA" AllowsTransparency="True" MinHeight="470" MinWidth="810"
+    ScrollViewer.VerticalScrollBarVisibility="Disabled" Icon="/PCL-BA;component/Images/icon.ico" WindowStyle="None" 
     ResizeMode="CanMinimize" Background="{x:Null}" d:DesignWidth="870" d:DesignHeight="520" Width="850" Height="500" 
     RenderTransformOrigin="0.5,0.5">
     <Window.TaskbarItemInfo>
@@ -95,14 +95,25 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition />
                 </Grid.RowDefinitions>
+                <Grid x:Name="BaScene" Grid.Row="1" ClipToBounds="True" IsHitTestVisible="False">
+                    <Image Source="Images/BA/Scenario_Bg.png" Stretch="UniformToFill" Opacity="0.72"/>
+                    <Image Name="BaLightA" Source="Images/BA/UITex_BGPoliLight_1.png" Stretch="UniformToFill" Opacity="0.2"/>
+                    <Image Name="BaLightB" Source="Images/BA/UITex_BGPoliLight_4.png" Stretch="UniformToFill" Opacity="0.5"/>
+                </Grid>
                 <Canvas x:Name="ImgBack" IsHitTestVisible="False" Grid.Row="1" RenderOptions.BitmapScalingMode="LowQuality"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
-                <Grid x:Name="PanTitle" Height="48">
-                    <Grid.Background>
-                        <LinearGradientBrush EndPoint="1,0" StartPoint="0,0">
-                            <GradientStop Color="{StaticResource ColorObject4}" Offset="0"/>
-                        </LinearGradientBrush>
-                    </Grid.Background>
+                <Grid x:Name="PanTitle" Height="56" Background="{StaticResource BaHeader}">
+                    <Image Source="Images/BA/Common_Top_Menu_Bg.png" HorizontalAlignment="Right" Width="235"
+                           Stretch="Fill" Opacity="0.09" IsHitTestVisible="False"/>
+                    <Rectangle Fill="{StaticResource BaFragments}" IsHitTestVisible="False">
+                        <Rectangle.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Offset="0" Color="#BBFFFFFF"/>
+                                <GradientStop Offset="0.55" Color="Transparent"/>
+                                <GradientStop Offset="1" Color="#55FFFFFF"/>
+                            </LinearGradientBrush>
+                        </Rectangle.OpacityMask>
+                    </Rectangle>
                     <local:MyImage x:Name="ImgTitle" IsHitTestVisible="False" Stretch="UniformToFill" IsEnabled="False" RenderOptions.BitmapScalingMode="LowQuality" />
                     <local:MyIconButton x:Name="BtnTitleClose" HorizontalAlignment="Right" Height="28" VerticalAlignment="Center" Width="28" Margin="0,0,12,0" Theme="White" 
                                        LogoScale="0.72" Logo="F1 M2,0 L0,2 8,10 0,18 2,20 10,12 18,20 20,18 12,10 20,2 18,0 10,8 2,0Z" />
@@ -114,10 +125,16 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="1*" />
                         </Grid.ColumnDefinitions>
-                        <Path x:Name="ShapeTitleLogo" Data="M26,29 v-25 h6 a7,7 180 0 1 0,14 h-6 M62.5,6.5 a10,11.5 180 1 0 0,18 M71,2.5 v24.5 h13.5" SnapsToDevicePixels="False" UseLayoutRounding="False" IsHitTestVisible="False" HorizontalAlignment="Left" Margin="19,15.5,0,15.5" Stretch="fill" Stroke="White" StrokeThickness="2.2" Width="39" />
+                        <Grid x:Name="ShapeTitleLogo" HorizontalAlignment="Left" Width="164" IsHitTestVisible="False">
+                            <Path Fill="{StaticResource ColorBrush5}" Data="M0 0H164L132 56H0Z"/>
+                            <Path Fill="White" Data="M0 0H157L125 56H0Z"/>
+                            <Image Source="Images/BA/PclBa.png" Height="56" HorizontalAlignment="Left" Margin="15,0,0,0"
+                                   AutomationProperties.Name="PCL-BA" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <Path Fill="{StaticResource BaYellow}" Data="M112 43H123L119 50H108Z"/>
+                        </Grid>
                         <TextBlock x:Name="LabTitleLogo" Visibility="Collapsed" SnapsToDevicePixels="False" UseLayoutRounding="False" IsHitTestVisible="False" HorizontalAlignment="Left" Margin="18,0,0,0" Foreground="White" FontSize="17" VerticalAlignment="Center" />
                         <local:MyImage x:Name="ImageTitleLogo" SnapsToDevicePixels="False" UseLayoutRounding="False" IsHitTestVisible="False" HorizontalAlignment="Left" Margin="7" VerticalAlignment="Center" Visibility="Collapsed" />
-                        <StackPanel Grid.Column="1" x:Name="PanTitleSelect" HorizontalAlignment="Left" Height="27" VerticalAlignment="Center" Orientation="Horizontal" Margin="13,0">
+                        <StackPanel Grid.Column="1" x:Name="PanTitleSelect" HorizontalAlignment="Left" Height="34" VerticalAlignment="Center" Orientation="Horizontal" Margin="13,0">
                             <local:MyRadioButton x:Name="BtnTitleSelect0" Text="启动" Tag="0" Margin="5,0" Checked="True" Padding="2,0"
                                              LogoScale="0.9" Logo="M52.1,164.5c-1.4,0-3.1-0.5-4.2-1.3c-2.6-1.7-4-4.2-4-7V43.8c0-2.9,1.6-5.8,4.1-7c1.2-0.8,2.7-1.2,4.1-1.2c1.5,0,2.9,0.4,4.2,1.2L153.1,93c0,0,0.1,0,0.1,0.1c2.6,1.7,4,4.2,4,7c0,3-1.7,5.8-4.2,7.1l-96.8,56.2C55.1,164,53.5,164.5,52.1,164.5z M60.4,142.1l72.1-42.1L60.4,58.2V142.1z" />
                             <local:MyRadioButton x:Name="BtnTitleSelect1" Text="下载" Tag="1" Margin="5,0" Padding="2,0"
@@ -178,6 +195,7 @@
                     <local:MyExtraButton x:Name="BtnExtraMusic" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" CanRightClick="True" />
                 </StackPanel>
                 <Grid x:Name="PanMsg" Grid.RowSpan="2" Background="#00000000" Visibility="Collapsed" />
+                <Canvas x:Name="BaTouch" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True"/>
             </Grid>
         </Border>
     </Grid>

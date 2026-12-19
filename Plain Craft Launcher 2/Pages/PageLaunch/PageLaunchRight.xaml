@@ -9,6 +9,44 @@
         <StackPanel Name="PanMain" Margin="25,25,25,10" Grid.IsSharedSizeScope="True">
             <local:MyHint x:Name="PanHint" RelativeSetup="HintSnapshot" Theme="Blue" CanClose="True" Margin="0,0,0,15"
                           Text="快照版 PCL 包含尚未正式发布的测试功能，仅限赞助者自己使用。&#xa;请不要随意发给其他人，或是用来制作整合包哦！" />
+            <StackPanel x:Name="BaHome" Visibility="Collapsed" Margin="0,18,0,15">
+                <Border CornerRadius="10" Background="#F9FFFFFF" Padding="0" Height="188">
+                    <Grid ClipToBounds="True">
+                        <Path Fill="#72DAFF" HorizontalAlignment="Left" Data="M0 10 Q0 0 10 0 H42 L0 75Z"/>
+                        <Path Fill="#EAF4FF" Stretch="Fill" Width="205" HorizontalAlignment="Right" Data="M110 0H195Q205 0 205 10V178Q205 188 195 188H0Z"/>
+                        <Viewbox Width="190" MaxHeight="174" HorizontalAlignment="Right" Margin="0,5,5,0" IsHitTestVisible="False">
+                            <Canvas Width="190" Height="170">
+                                <Path Data="M16 122 L94 85 181 126 104 164Z" Fill="#CBE4F7"/>
+                                <Path Data="M35 117L99 86 161 117 99 148Z" Stroke="White" StrokeThickness="2"/>
+                                <Path Data="M49 53L100 28 151 53 100 78Z" Fill="#ACEEFF" Stroke="White" StrokeThickness="2"/>
+                                <Path Data="M49 53L100 78V134L49 109Z" Fill="#4FCAF4" Stroke="White" StrokeThickness="2"/>
+                                <Path Data="M100 78L151 53V109L100 134Z" Fill="#2D527C" Stroke="White" StrokeThickness="2"/>
+                                <Path Data="M50 71L67 79V98L84 106V87L100 95V133L50 108Z" Fill="#2097CE"/>
+                                <Path Data="M101 95L118 87V102L134 94V79L150 71V54L101 78Z" Fill="#327DAB"/>
+                                <Path Data="M17 104L36 95 55 104 36 114Z" Fill="#FFF3A1"/>
+                                <Path Data="M17 104L36 114V134L17 124Z" Fill="#FFD340"/>
+                                <Path Data="M36 114L55 104V124L36 134Z" Fill="#F6AC36"/>
+                                <Path Data="M135 20H151M143 12V28 M26 62H36M31 57V67" Stroke="White" StrokeThickness="3"/>
+                                <Path Data="M162 83H176M169 76V90 M61 18H71M66 13V23" Stroke="#72DAFF" StrokeThickness="3"/>
+                            </Canvas>
+                        </Viewbox>
+                        <StackPanel VerticalAlignment="Center" Margin="32,0,188,0">
+                            <TextBlock Text="JAVA  EDITION" FontFamily="Segoe UI" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ColorBrush3}"/>
+                            <TextBlock Text="Minecraft" Foreground="{StaticResource ColorBrush1}" FontFamily="Segoe UI" FontWeight="Bold" FontSize="33" Margin="0,0,0,13"/>
+                            <Border Width="39" Background="{StaticResource BaYellow}" Height="4" HorizontalAlignment="Left"/>
+                            <TextBlock x:Name="BaInstance" Margin="0,13,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid x:Name="BaShortcuts" Margin="0,14,0,0" Height="46">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <local:MyButton x:Name="BaVanilla" Margin="2,0,6,0" Text="原版游戏" ColorType="Highlight"/>
+                    <local:MyButton x:Name="BaPacks" Grid.Column="1" Margin="4,0" Text="整合包"/>
+                    <local:MyButton x:Name="BaMods" Grid.Column="2" Margin="6,0,2,0" Text="Mod"/>
+                </Grid>
+            </StackPanel>
             <StackPanel x:Name="PanCustom">
             </StackPanel>
             <local:MyCard Margin="0,0,0,15" Title="启动日志" x:Name="PanLog">

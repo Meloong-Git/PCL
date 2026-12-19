@@ -9,7 +9,7 @@
             <TranslateTransform x:Name="TransformPos" X="0" Y="40" />
         </TransformGroup>
     </Grid.RenderTransform>
-    <Border Name="PanBorder" CornerRadius="7" Background="#FBFBFB">
+    <Border Name="PanBorder" CornerRadius="7" Background="#F8FAFC">
         <Border.Effect>
             <DropShadowEffect Color="{DynamicResource ColorObject1}" BlurRadius="20" ShadowDepth="4" RenderingBias="Performance" Opacity="0.8" x:Name="EffectShadow" />
         </Border.Effect>
@@ -22,8 +22,21 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" FontSize="23" TextTrimming="None" Foreground="{DynamicResource ColorBrush2}" HorizontalAlignment="Left" Name="LabTitle" Margin="7,-1,70,9" Text="测试标题文本" VerticalAlignment="Top" SnapsToDevicePixels="False" UseLayoutRounding="False" />
-            <Rectangle x:Name="ShapeLine" Grid.Row="1" Height="2" Fill="{Binding Foreground, ElementName=LabTitle}" />
+            <Border Grid.Row="0" Margin="-22,-22,-22,-2" Background="#EAF4FF" CornerRadius="7,7,0,0" IsHitTestVisible="False">
+                <Border CornerRadius="7,7,0,0">
+                    <Border.Background>
+                        <ImageBrush ImageSource="/PCL-BA;component/Images/BA/Popup_Img_Deco_2.png" Stretch="Fill" Opacity="0.54"/>
+                    </Border.Background>
+                </Border>
+            </Border>
+            <Image Grid.RowSpan="6" Source="/PCL-BA;component/Images/BA/Popup_Img_Deco_1.png"
+                   HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="190" Margin="0,0,-20,-21" Opacity="0.35" IsHitTestVisible="False" />
+            <TextBlock Name="LabTitle" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"
+                       Foreground="{DynamicResource ColorBrush1}" HorizontalAlignment="Center" Margin="24,-7,24,10" />
+            <my:MyIconButton x:Name="BtnDismiss" Theme="Custom" Foreground="{StaticResource ColorBrush1}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-9,-8,0"
+                             Width="25" Height="25" ToolTip="关闭" LogoScale="0.72" Visibility="Collapsed"
+                             Logo="M2,0 L0,2 8,10 0,18 2,20 10,12 18,20 20,18 12,10 20,2 18,0 10,8 2,0Z"/>
+            <Rectangle x:Name="ShapeLine" Grid.Row="1" Width="56" Height="3" Fill="{StaticResource BaYellow}" />
             <my:MyScrollViewer Grid.Row="3" VerticalAlignment="Top" x:Name="PanText" Margin="0,0,0,7" Padding="7,0,15,0"
                                VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" DeltaMult="0.7">
                 <TextBlock VerticalAlignment="Top" TextTrimming="None" TextWrapping="Wrap" Name="LabText" FontSize="15" LineHeight="18"

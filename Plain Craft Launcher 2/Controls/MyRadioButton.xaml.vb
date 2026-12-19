@@ -167,96 +167,24 @@ Public Class MyRadioButton
     Private Const AnimationTimeOfMouseOut As Integer = 150 '鼠标移出动画长度
     Private Const AnimationTimeOfCheck As Integer = 120 '勾选状态变更动画长度
     Private Sub RefreshColor(Optional obj = Nothing, Optional e = Nothing) Handles Me.MouseEnter, Me.MouseLeave, Me.Loaded
-        Try
-            If IsLoaded AndAlso AniControlEnabled = 0 AndAlso Not False.Equals(e) Then '防止默认属性变更触发动画，若强制不执行动画，则 e 为 False
-
-                Select Case ColorType
-                    Case ColorState.White
-                        If Checked Then
-                            '勾选
-                            AniStart({
-                                         AaColor(ShapeLogo, Shapes.Path.FillProperty, "ColorBrush3", AnimationTimeOfCheck),
-                                         AaColor(LabText, TextBlock.ForegroundProperty, "ColorBrush3", AnimationTimeOfCheck)
-                                    }, "MyRadioButton Checked " & Uuid)
-                            AniStart(AaColor(Me, BackgroundProperty, New MyColor(255, 255, 255) - Background, AnimationTimeOfCheck), "MyRadioButton Color " & Uuid)
-                        ElseIf IsMouseDown Then
-                            '按下
-                            AniStart(AaColor(Me, BackgroundProperty, New MyColor(120, Color8) - Background, 60), "MyRadioButton Color " & Uuid)
-                        ElseIf IsMouseOver Then
-                            '指向
-                            AniStart({
-                                 AaColor(ShapeLogo, Shapes.Path.FillProperty, New MyColor(255, 255, 255) - ShapeLogo.Fill, AnimationTimeOfMouseIn),
-                                 AaColor(LabText, TextBlock.ForegroundProperty, New MyColor(255, 255, 255) - LabText.Foreground, AnimationTimeOfMouseIn)
-                            }, "MyRadioButton Checked " & Uuid)
-                            AniStart(AaColor(Me, BackgroundProperty, New MyColor(50, Color8) - Background, AnimationTimeOfMouseIn), "MyRadioButton Color " & Uuid)
-                        Else
-                            '正常
-                            AniStart({
-                                 AaColor(ShapeLogo, Shapes.Path.FillProperty, New MyColor(255, 255, 255) - ShapeLogo.Fill, AnimationTimeOfMouseOut),
-                                 AaColor(LabText, TextBlock.ForegroundProperty, New MyColor(255, 255, 255) - LabText.Foreground, AnimationTimeOfMouseOut)
-                            }, "MyRadioButton Checked " & Uuid)
-                            AniStart(AaColor(Me, BackgroundProperty, ColorSemiTransparent - Background, AnimationTimeOfMouseOut), "MyRadioButton Color " & Uuid)
-                        End If
-                    Case ColorState.Highlight
-                        If Checked Then
-                            '勾选
-                            AniStart({
-                                         AaColor(ShapeLogo, Shapes.Path.FillProperty, New MyColor(255, 255, 255) - ShapeLogo.Fill, AnimationTimeOfCheck),
-                                         AaColor(LabText, TextBlock.ForegroundProperty, New MyColor(255, 255, 255) - LabText.Foreground, AnimationTimeOfCheck)
-                                    }, "MyRadioButton Checked " & Uuid)
-                            AniStart(AaColor(Me, BackgroundProperty, "ColorBrush3", AnimationTimeOfCheck), "MyRadioButton Color " & Uuid)
-                        ElseIf IsMouseDown Then
-                            '按下
-                            AniStart(AaColor(Me, BackgroundProperty, "ColorBrush6", AnimationTimeOfMouseIn), "MyRadioButton Color " & Uuid)
-                        ElseIf IsMouseOver Then
-                            '指向
-                            AniStart({
-                                         AaColor(ShapeLogo, Shapes.Path.FillProperty, "ColorBrush3", AnimationTimeOfMouseIn),
-                                         AaColor(LabText, TextBlock.ForegroundProperty, "ColorBrush3", AnimationTimeOfMouseIn)
-                                    }, "MyRadioButton Checked " & Uuid)
-                            AniStart(AaColor(Me, BackgroundProperty, "ColorBrush7", AnimationTimeOfMouseIn), "MyRadioButton Color " & Uuid)
-                        Else
-                            '正常
-                            AniStart({
-                                         AaColor(ShapeLogo, Shapes.Path.FillProperty, "ColorBrush3", AnimationTimeOfMouseOut),
-                                         AaColor(LabText, TextBlock.ForegroundProperty, "ColorBrush3", AnimationTimeOfMouseOut)
-                                    }, "MyRadioButton Checked " & Uuid)
-                            AniStart(AaColor(Me, BackgroundProperty, ColorSemiTransparent - Background, AnimationTimeOfMouseOut), "MyRadioButton Color " & Uuid)
-                        End If
-                End Select
-
-            Else
-
-                '不使用动画
-                AniStop("MyRadioButton Checked " & Uuid)
-                AniStop("MyRadioButton Color " & Uuid)
-                Select Case ColorType
-                    Case ColorState.White
-                        If Checked Then
-                            Background = New MyColor(255, 255, 255)
-                            ShapeLogo.SetResourceReference(Shapes.Path.FillProperty, "ColorBrush3")
-                            LabText.SetResourceReference(TextBlock.ForegroundProperty, "ColorBrush3")
-                        Else
-                            Background = ColorSemiTransparent
-                            ShapeLogo.Fill = New MyColor(255, 255, 255)
-                            LabText.Foreground = New MyColor(255, 255, 255)
-                        End If
-                    Case ColorState.Highlight
-                        If Checked Then
-                            SetResourceReference(BackgroundProperty, "ColorBrush3")
-                            ShapeLogo.Fill = New MyColor(255, 255, 255)
-                            LabText.Foreground = New MyColor(255, 255, 255)
-                        Else
-                            Background = ColorSemiTransparent
-                            ShapeLogo.SetResourceReference(Shapes.Path.FillProperty, "ColorBrush3")
-                            LabText.SetResourceReference(TextBlock.ForegroundProperty, "ColorBrush3")
-                        End If
-                End Select
-
-            End If
-        Catch ex As Exception
-            Logger.Warn(ex, "刷新单选按钮颜色出错")
-        End Try
+        SelectionLine.Visibility = If(Checked AndAlso ColorType = ColorState.White, Visibility.Visible, Visibility.Collapsed)
+        Dim ink = If(Checked, "ColorBrush1", If(ColorType = ColorState.White, "ColorBrushWhite", "ColorBrush2"))
+        Dim face = If(Checked, "ColorBrush5", "ColorBrushSemiTransparent")
+        If Not Checked AndAlso (IsMouseDown OrElse IsMouseOver) Then
+            face = If(IsMouseDown, "ColorBrush5", "ColorBrush7")
+            ink = "ColorBrush1"
+        End If
+        If IsLoaded AndAlso AniControlEnabled = 0 AndAlso Not False.Equals(e) Then
+            Dim duration = If(Checked, AnimationTimeOfCheck, If(IsMouseOver, AnimationTimeOfMouseIn, AnimationTimeOfMouseOut))
+            AniStart({AaColor(ShapeLogo, Shapes.Path.FillProperty, ink, duration),
+                      AaColor(LabText, TextBlock.ForegroundProperty, ink, duration),
+                      AaColor(Me, BackgroundProperty, face, duration)}, "MyRadioButton Color " & Uuid)
+        Else
+            AniStop("MyRadioButton Color " & Uuid)
+            SetResourceReference(BackgroundProperty, face)
+            ShapeLogo.SetResourceReference(Shapes.Path.FillProperty, ink)
+            LabText.SetResourceReference(TextBlock.ForegroundProperty, ink)
+        End If
     End Sub
 
 End Class

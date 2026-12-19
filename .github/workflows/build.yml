@@ -4,6 +4,8 @@ on:
     paths:
       - 'Plain Craft Launcher 2/**'
       - '.github/workflows/**'
+    tags:
+      - 'v*'
   pull_request:
     paths:
       - 'Plain Craft Launcher 2/**'
@@ -11,6 +13,36 @@ on:
   workflow_dispatch:
 
 jobs:
+  release:
+    name: Build and Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 1
+        submodules: true
+    - name: Setup MSBuild.exe
+      uses: microsoft/setup-msbuild@v3
+      with:
+        msbuild-architecture: x64
+    - name: Restore NuGet Packages
+      run: dotnet restore PCLCS\PCLCS.csproj
+    - name: Build Release
+      run: msbuild "Plain Craft Launcher 2\Plain Craft Launcher 2.vbproj" -p:Configuration=Release
+    - name: Package
+      shell: powershell
+      run: Compress-Archive -Path "Plain Craft Launcher 2\bin\*" -DestinationPath "PCL-BA-${{ github.ref_name }}.zip"
+    - name: Publish GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        name: PCL-BA ${{ github.ref_name }}
+        generate_release_notes: true
+        files: PCL-BA-${{ github.ref_name }}.zip
+
   build:
     name: Build
     runs-on: windows-latest
@@ -66,4 +98,4 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: ${{ matrix.configuration }} ${{ env.describe }}
-        path: Plain Craft Launcher 2\obj\${{ matrix.configuration }}\Plain Craft Launcher 2.exe
+        path: Plain Craft Launcher 2\bin\PCL-BA.exe
