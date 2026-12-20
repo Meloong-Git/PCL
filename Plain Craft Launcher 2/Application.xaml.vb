@@ -1,5 +1,6 @@
 Imports System.Reflection
 Imports System.Windows.Threading
+Imports System.Threading.Tasks
 
 Public Class Application
 
@@ -111,6 +112,20 @@ RetryCacheCheck:
                 FrmStart = New SplashScreen("Images\icon.ico")
                 FrmStart.Show(False, True)
             End If
+
+            'Register unobserved task exception event for async method exception
+            AddHandler TaskScheduler.UnobservedTaskException, 
+                Sub(eventSender, eventArgs)
+                    eventArgs.SetObserved()
+                    Logger.Error(eventArgs.Exception, "未观测到的异步任务异常")
+                End Sub
+                                
+            'Global Exception 
+            AddHandler AppDomain.CurrentDomain.UnhandledException, 
+                Sub(eventSender, eventArgs)
+                    Logger.Error(CType(eventArgs.ExceptionObject, Exception), "发生了未经处理的异常")
+                End Sub         
+                                
             '基础信息
             Logger.Info($"程序版本：{VersionDisplay} ({VersionCode}{If(CommitHash = "", "", $"，#{CommitHash}")})")
             If BuildType = BuildTypes.Snapshot Then
