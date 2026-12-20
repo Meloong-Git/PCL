@@ -1,5 +1,5 @@
-BZ59hvGHvWbyb0KbQDpa2yjNulYJpqKjUoMZfLy0yoo+YMCaZHzHvsWkcroMjsQHRCS13qQy+OHsCPaa9sam/w==
+igI0GOtczS0vHLUyYHX9DpOzQ6iz4lk1msZZ3q3cQ7lQqN1AOxhfpZPPTo9eyz/i7GICEIceaY0WnH5FsrWvxg==
 {
-  "Size": 660939,
-  "Sha256": "aa09e18f1025fffe099c8ce4e2fc468625ce6fc60f7af6fc399f0648d5faae0d"
+  "Size": 589790,
+  "Sha256": "11306e6a39324e68e535880ae4afcc81c1d7fccccb2c6fbc6901e63a2ef09f9c"
 }
