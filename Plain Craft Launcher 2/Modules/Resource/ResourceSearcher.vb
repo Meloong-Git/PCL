@@ -5,7 +5,6 @@ Public Class ResourceSearcher
     Public Class SearchRequest
 
         '结果要求
-
         ''' <summary>
         ''' 结果存储器，会从中获取需加载的页面等。
         ''' 加载后也应输出到此处。
@@ -21,7 +20,7 @@ Public Class ResourceSearcher
         Public ReadOnly Property CanContinue As Boolean
             Get
                 If Tag.StartsWithF("/") OrElse Not Sources.HasFlagF(ResourcePlatforms.CurseForge) Then Storage.CurseForgeTotal = 0
-                If Tag.EndsWithF("/") OrElse Not Sources.HasFlagF(ResourcePlatforms.Modrinth) Then Storage.ModrinthTotal = 0
+                If Type = ResourceTypes.Map OrElse Tag.EndsWithF("/") OrElse Not Sources.HasFlagF(ResourcePlatforms.Modrinth) Then Storage.ModrinthTotal = 0 '不对 Modrinth 请求地图
                 If Storage.CurseForgeTotal = -1 OrElse Storage.ModrinthTotal = -1 Then Return True
                 Return Storage.CurseForgeOffset < Storage.CurseForgeTotal OrElse Storage.ModrinthOffset < Storage.ModrinthTotal
             End Get
@@ -81,6 +80,8 @@ Public Class ResourceSearcher
                     Address += "&classId=6552"
                 Case ResourceTypes.ResourcePack
                     Address += "&classId=12"
+                Case ResourceTypes.Map
+                    Address += "&classId=17"
             End Select
             If Tag <> "" Then Address += "&categoryId=" & Tag.BeforeFirst("/")
             If ModLoaders <> ModLoaders.None AndAlso Not IgnoreModLoaderFilter Then Address += "&modLoaderType=" & Resource.ToCurseForgeModLoaderType(ModLoaders.Flags.First)
@@ -558,6 +559,56 @@ NextPage:
         If Task.IsCanceled Then Throw New OperationCanceledException '#8246
         Storage.Results.AddRange(
             Scores.OrderByDescending(Function(s) s.Value).Select(Function(r) r.Key))
+
+#End Region
+
+#Region "翻译新增的搜索结果"
+
+        If Not Settings.Get(Of Boolean)("ToolDownloadTranslateDescription") Then Return
+        Static CacheProject As New JsonConfigProvider(PathTemp & "Cache\ResourceTranslation.json")
+        Static AttemptedProject As New ConcurrentDictionary(Of (Key As String, Original As String), Boolean)
+        Dim PendingProject As New List(Of (Project As ResourceProject, Key As String))
+        '获取需要翻译的项目
+        For Each Project In RealResults
+            If String.IsNullOrWhiteSpace(Project.Description) Then Continue For
+            Dim Key = $"{Project.Platform}:{Project.Id}"
+            Dim Entry = TryCast(CacheProject.Read(Of JToken)(Key, Nothing, False), JObject)
+            If Entry?("Original")?.ToString() = Project.Description AndAlso Not String.IsNullOrWhiteSpace(Entry("Text")?.ToString()) Then
+                Project.ChineseDescription = Entry("Text").ToString()
+            ElseIf AttemptedProject.TryAdd((Key, Project.Description), True) Then
+                PendingProject.Add((Project, Key))
+            End If
+        Next
+        For Each Batch In PendingProject.GroupBy(Function(p) p.Project.Platform)
+            RunInNewThread(
+            Sub()
+                Try
+                    '拼接请求
+                    Dim Projects = Batch.ToDictionary(Function(p) p.Project.Id)
+                    Dim IsCF = Batch.Key = ResourcePlatforms.CurseForge
+                    Dim Url = "https://mod.mcimirror.top/translate/" & If(IsCF, "curseforge", "modrinth")
+                    Dim Body As New JObject
+                    If IsCF Then
+                        Body("modids") = JArray.FromObject(Projects.Keys.Select(Function(Id) CInt(Id)))
+                    Else
+                        Body("project_ids") = JArray.FromObject(Projects.Keys)
+                    End If
+                    Dim Results = JArray.Parse(NetRequestByClientRetry(Url, HttpMethod.Post, Content:=Body.ToString(), ContentType:="application/json", RequireJson:=True, Encoding:=Encoding.UTF8))
+                    Dim IdField = If(IsCF, "modid", "project_id")
+                    '处理结果
+                    For Each Result As JObject In Results
+                        Dim Target = Projects.GetOrDefault(If(Result(IdField)?.ToString(), ""))
+                        If Target.Project Is Nothing Then Continue For
+                        Dim Translation As String = Result("translated")
+                        If String.IsNullOrWhiteSpace(Translation) OrElse Target.Project.Description <> CStr(Result("original")) Then Continue For
+                        Target.Project.SetTranslation(Translation)
+                        CacheProject.Set(Of JToken)(Target.Key, New JObject From {{"Original", Target.Project.Description}, {"Text", Translation}}, False)
+                    Next
+                Catch ex As Exception
+                    Logger.Warn(ex, $"获取 {Batch.Key} 资源中文简介失败")
+                End Try
+            End Sub, $"{Batch.Key} Translation")
+        Next
 
 #End Region
 

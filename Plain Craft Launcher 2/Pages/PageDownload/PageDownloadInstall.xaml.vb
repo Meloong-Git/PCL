@@ -172,6 +172,11 @@ Public Class PageDownloadInstall
     Public SelectedLiteLoader As DlLiteLoaderListEntry = Nothing
     Public SelectedForge As DlForgeVersionEntry = Nothing
     Public SelectedNeoForge As DlNeoForgeListEntry = Nothing
+    Public ReadOnly Property SelectedForgelike As DlForgelikeEntry
+        Get
+            Return If(DirectCast(SelectedForge, DlForgelikeEntry), SelectedNeoForge)
+        End Get
+    End Property
     Public SelectedFabric As String = Nothing
     Public SelectedFabricApi As ResourceVersion = Nothing
     Public SelectedOptiFabric As ResourceVersion = Nothing
@@ -348,7 +353,7 @@ Public Class PageDownloadInstall
             HintOptiFabricOld.Visibility = Visibility.Collapsed
         End If
         If VanillaDrop >= 160 AndAlso SelectedOptiFine IsNot Nothing AndAlso
-           (SelectedForge IsNot Nothing OrElse SelectedFabric IsNot Nothing) Then
+           (SelectedForgelike IsNot Nothing OrElse SelectedFabric IsNot Nothing) Then
             HintModOptiFine.Visibility = Visibility.Visible
         Else
             HintModOptiFine.Visibility = Visibility.Collapsed
@@ -565,18 +570,6 @@ Public Class PageDownloadInstall
     ''' 获取 OptiFine 的加载异常信息。若正常则返回 Nothing。
     ''' </summary>
     Public Function LoadOptiFineGetError() As String
-        If GetLoaderError(LoadOptiFine) IsNot Nothing Then Return GetLoaderError(LoadOptiFine)
-        '检查 NeoForge 版本
-        If SelectedNeoForge IsNot Nothing Then
-            Dim IsNeoOptiFine As Boolean = False
-            For Each OptiFineVersion As DlOptiFineListEntry In DlOptiFineListLoader.Output.Value
-                If OptiFineVersion.Inherit <> VanillaName Then Continue For '不是同一个大版本
-                If OptiFineVersion.RequiredNeoForgeVersion Is Nothing Then Continue For '不兼容 NeoForge
-                IsNeoOptiFine = True
-                If IsOptiFineSuitForNeoForge(OptiFineVersion, SelectedNeoForge) Then Return Nothing '该版本可用
-            Next
-            Return If(IsNeoOptiFine, "仅兼容特定版本的 NeoForge", "与 NeoForge 不兼容")
-        End If
         '检查 Forge 1.13 - 1.14.3：全部不兼容
         If SelectedForge IsNot Nothing AndAlso
             McUtils.CompareVersionGE(VanillaName, "1.13") AndAlso McUtils.CompareVersionGE("1.14.3", VanillaName) Then
@@ -587,47 +580,39 @@ Public Class PageDownloadInstall
             McUtils.CompareVersion(VanillaName, "1.20.4") > 0 Then
             Return "与 Fabric 不兼容"
         End If
-        '检查 Forge 版本
+        '检查 Loader
+        If GetLoaderError(LoadOptiFine) IsNot Nothing Then Return GetLoaderError(LoadOptiFine)
+        '检查 Forge 或 NeoForge 版本
+        Dim ForgeLike = SelectedForgelike
         Dim HasAny As Boolean = False
         Dim HasRequiredVersion As Boolean = False
         For Each OptiFineVersion As DlOptiFineListEntry In DlOptiFineListLoader.Output.Value
-            If Not OptiFineVersion.DisplayName.StartsWithF(VanillaName & " ") Then Continue For '不是同一个大版本
+            If OptiFineVersion.Inherit <> VanillaName Then Continue For '不是同一个大版本
             HasAny = True
-            If SelectedForge Is Nothing Then Return Nothing '未选择 Forge
-            If IsOptiFineSuitForForge(OptiFineVersion, SelectedForge) Then Return Nothing '该版本可用
-            If OptiFineVersion.RequiredForgeVersion IsNot Nothing Then HasRequiredVersion = True
+            If ForgeLike Is Nothing Then Return Nothing '未选择 Forge 或 NeoForge
+            If IsOptiFineSuitForForge(OptiFineVersion, ForgeLike) Then Return Nothing '该版本可用
+            Dim Required = If(ForgeLike.IsNeoForge, OptiFineVersion.RequiredNeoForgeVersion, OptiFineVersion.RequiredForgeVersion)
+            If Required IsNot Nothing Then HasRequiredVersion = True
         Next
         If Not HasAny Then
             Return "无"
         ElseIf HasRequiredVersion Then
-            Return "仅兼容特定版本的 Forge"
+            Return "仅兼容特定版本的 " & ForgeLike.LoaderName
         Else
-            Return "与 Forge 不兼容"
+            Return $"与 {ForgeLike.LoaderName} 不兼容"
         End If
     End Function
 
-    '检查某个 OptiFine 是否与某个 Forge 兼容
-    Public Shared Function IsOptiFineSuitForForge(OptiFine As DlOptiFineListEntry, Forge As DlForgeVersionEntry) As Boolean
+    '检查某个 OptiFine 是否与某个 Forge 或 NeoForge 兼容
+    Public Shared Function IsOptiFineSuitForForge(OptiFine As DlOptiFineListEntry, Forge As DlForgelikeEntry) As Boolean
         If Forge.Inherit <> OptiFine.Inherit Then Return False '不是同一个大版本
-        If OptiFine.RequiredForgeVersion Is Nothing Then Return False '不兼容 Forge
-        If String.IsNullOrWhiteSpace(OptiFine.RequiredForgeVersion) Then Return True '#4183
-        If OptiFine.RequiredForgeVersion.Contains(".") Then 'XX.X.XXX
-            Return McUtils.CompareVersion(Forge.Version.ToString, OptiFine.RequiredForgeVersion) = 0
+        Dim Required = If(Forge.IsNeoForge, OptiFine.RequiredNeoForgeVersion, OptiFine.RequiredForgeVersion)
+        If Required Is Nothing Then Return False '不兼容当前选中的 Forge 或 NeoForge
+        If String.IsNullOrWhiteSpace(Required) Then Return True '#4183
+        If Required.Contains(".") Then 'XX.X.XXX
+            Return McUtils.CompareVersion(Forge.VersionName, Required) = 0
         Else 'XXXX
-            Dim Revision As Integer
-            Return Integer.TryParse(OptiFine.RequiredForgeVersion, Revision) AndAlso Forge.Version.Revision = Revision
-        End If
-    End Function
-
-    '检查某个 OptiFine 是否与某个 NeoForge 兼容
-    Public Shared Function IsOptiFineSuitForNeoForge(OptiFine As DlOptiFineListEntry, NeoForge As DlNeoForgeListEntry) As Boolean
-        If NeoForge.Inherit <> OptiFine.Inherit Then Return False '不是同一个大版本
-        If OptiFine.RequiredNeoForgeVersion Is Nothing Then Return False '不兼容 NeoForge
-        If String.IsNullOrWhiteSpace(OptiFine.RequiredNeoForgeVersion) Then Return True
-        If OptiFine.RequiredNeoForgeVersion.Contains(".") Then
-            Return McUtils.CompareVersion(NeoForge.VersionName, OptiFine.RequiredNeoForgeVersion) = 0
-        Else
-            Return NeoForge.VersionName.BeforeFirst("-").Split("."c).Last = OptiFine.RequiredNeoForgeVersion
+            Return Forge.VersionName.BeforeFirst("-").AfterLast(".") = Required
         End If
     End Function
 
@@ -647,9 +632,8 @@ Public Class PageDownloadInstall
             Dim Versions As New List(Of DlOptiFineListEntry)
             For Each Version As DlOptiFineListEntry In DlOptiFineListLoader.Output.Value
                 If Version.Inherit <> VanillaName Then Continue For
-                If SelectedNeoForge IsNot Nothing AndAlso Not IsOptiFineSuitForNeoForge(Version, SelectedNeoForge) Then Continue For
-                If SelectedForge IsNot Nothing AndAlso Not IsOptiFineSuitForForge(Version, SelectedForge) Then Continue For
-                If Version.DisplayName.StartsWithF(VanillaName & " ") Then Versions.Add(Version)
+                If SelectedForgelike IsNot Nothing AndAlso Not IsOptiFineSuitForForge(Version, SelectedForgelike) Then Continue For
+                Versions.Add(Version)
             Next
             If Not Versions.Any() Then Return
             '排序
@@ -673,7 +657,6 @@ Public Class PageDownloadInstall
     Private Sub OptiFine_Selected(sender As MyListItem, e As EventArgs)
         SelectedOptiFine = sender.Tag
         If SelectedForge IsNot Nothing AndAlso Not IsOptiFineSuitForForge(SelectedOptiFine, SelectedForge) Then SelectedForge = Nothing
-        If SelectedNeoForge IsNot Nothing AndAlso Not IsOptiFineSuitForNeoForge(SelectedOptiFine, SelectedNeoForge) Then SelectedNeoForge = Nothing
         OptiFabric_Loaded()
         Forge_Loaded()
         NeoForge_Loaded()
@@ -828,13 +811,21 @@ Public Class PageDownloadInstall
     ''' 获取 NeoForge 的加载异常信息。若正常则返回 Nothing。
     ''' </summary>
     Public Function LoadNeoForgeGetError() As String
-        If SelectedOptiFine IsNot Nothing AndAlso SelectedOptiFine.RequiredNeoForgeVersion Is Nothing Then Return "与 OptiFine 不兼容"
         If SelectedForge IsNot Nothing Then Return "与 Forge 不兼容"
         If SelectedFabric IsNot Nothing Then Return "与 Fabric 不兼容"
         '检查 Loader
         If GetLoaderError(LoadNeoForge) IsNot Nothing Then Return GetLoaderError(LoadNeoForge)
         '检查版本
-        Return If(DlNeoForgeListLoader.Output.Value.Any(Function(v) v.Inherit = VanillaName), Nothing, "无")
+        If GetNeoForgeVersions().Any() Then Return Nothing
+        Return If(SelectedOptiFine Is Nothing, "无", "与 OptiFine 不兼容")
+    End Function
+
+    ''' <summary>
+    ''' 获取当前组件选择下支持的 NeoForge 版本列表。
+    ''' </summary>
+    Protected Function GetNeoForgeVersions() As IEnumerable(Of DlNeoForgeListEntry)
+        Return DlNeoForgeListLoader.Output.Value.Where(Function(v) v.Inherit = VanillaName AndAlso
+            (SelectedOptiFine Is Nothing OrElse IsOptiFineSuitForForge(SelectedOptiFine, v)))
     End Function
 
     '限制展开
@@ -849,9 +840,7 @@ Public Class PageDownloadInstall
         Try
             '获取版本列表
             If DlNeoForgeListLoader.State <> LoadState.Finished Then Return
-            Dim Versions = DlNeoForgeListLoader.Output.Value.Where(Function(v) v.Inherit = VanillaName)
-            If SelectedOptiFine IsNot Nothing Then Versions = Versions.Where(Function(v) IsOptiFineSuitForNeoForge(SelectedOptiFine, v))
-            Versions = Versions.ToList
+            Dim Versions = GetNeoForgeVersions().ToList
             '可视化
             PanNeoForge.Children.Clear()
             If Not Versions.Any() Then Return
@@ -867,9 +856,7 @@ Public Class PageDownloadInstall
     '选择与清除
     Private Sub NeoForge_Selected(sender As MyListItem, e As EventArgs)
         SelectedNeoForge = sender.Tag
-        SelectedForge = Nothing
         CardNeoForge.IsSwapped = True
-        If SelectedOptiFine IsNot Nothing AndAlso Not IsOptiFineSuitForNeoForge(SelectedOptiFine, SelectedNeoForge) Then SelectedOptiFine = Nothing
         OptiFine_Loaded()
         ReloadSelected()
     End Sub

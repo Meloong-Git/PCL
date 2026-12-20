@@ -54,6 +54,14 @@
                     </x:Array>
                 </local:MyListItem.Buttons>
             </local:MyListItem>
+            <local:MyListItem x:Name="ItemMap" Type="RadioBox" IsScaleAnimationEnabled="False" Tag="7" MinPaddingRight="35" Height="36" VerticalAlignment="Top" Title="地图"
+                  Logo="M0 3.9 Q0 3.2 0.7 2.9 L7.6 0.1 Q8 -0.06 8.4 0.1 L16 3.1 22.7 0.4 Q24 -0.1 24 1.3 V20.1 Q24 20.8 23.3 21.1 L16.4 23.9 Q16 24.06 15.6 23.9 L8 20.9 1.3 23.6 Q0 24.1 0 22.7 Z M1.8 4.4 V21.45 L7.1 19.3 V2.25 Z M8.9 2.25 V19.3 L15.1 21.75 V4.7 Z M16.9 4.7 V21.75 L22.2 19.6 V2.55 Z">
+                <local:MyListItem.Buttons>
+                    <x:Array Type="{x:Type local:MyIconButton}">
+                        <local:MyIconButton Tag="7" ToolTip="刷新" LogoScale="0.85" Click="Refresh_Click" Logo="M2 2 L5 5 A10 10 0 0 1 22 11 H19 A7 7 0 0 0 7 7 L10 10 H2 Z M22 22 L19 19 A10 10 0 0 1 2 13 H5 A7 7 0 0 0 17 17 L14 14 H22 Z" />
+                    </x:Array>
+                </local:MyListItem.Buttons>
+            </local:MyListItem>
         </StackPanel>
     </local:MyScrollViewer>
 </local:MyPageLeft>

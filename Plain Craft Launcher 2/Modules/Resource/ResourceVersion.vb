@@ -398,8 +398,8 @@ Public Class ResourceVersion
         If TrackLoader.Flags.Any Then Arguments.Add("mr_loader", TrackLoader.Flags.First.ToString.Lower)
         Dim Argument = Arguments.Select(Function(a) $"{a.Key}={a.Value}").Join("&")
         For Each Url In Urls
-            If Not Url.ContainsIgnoreCase("cdn.modrinth.com/") Then Yield Url
-            Yield $"{Url}{If(Url.Contains("?"), "&", "?")}{Argument}"
+            Yield If(Url.ContainsIgnoreCase("cdn.modrinth.com/"),
+                $"{Url}{If(Url.Contains("?"), "&", "?")}{Argument}", Url)
         Next
     End Function
     Public Enum DownloadReason

@@ -867,19 +867,16 @@ NextStack:
             Button2Action:=If(IsManualAnalyze OrElse DirectFile Is Nothing, Nothing,
             Sub()
                 '弹窗选择：查看输出
-                Dim FilePath As String
-                If FileUtils.Exists(DirectFile.Value.Key) Then
-                    FilePath = DirectFile.Value.Key
-                Else
+                Dim FilePath As String = DirectFile.Value.Key
+                If Not FileUtils.Exists(FilePath) Then
                     FilePath = PathTemp & "Crash.txt"
                     FileUtils.Write(FilePath, DirectFile.Value.Value.Join(vbCrLf))
                 End If
                 Try
                     StartProcess(FilePath)
                 Catch ex As Exception
-                    Logger.Warn(ex, $"使用系统默认程序打开日志文件失败（{FilePath}）")
-                    Hint("使用系统默认程序打开日志文件失败", HintType.Red)
-                    OpenExplorer(FilePath) 
+                    Logger.Warn(ex, $"打开日志文件失败（{FilePath}）")
+                    OpenExplorer(FilePath)
                 End Try
             End Sub))
             Case 3

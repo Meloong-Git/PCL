@@ -1828,10 +1828,10 @@ FinishExCatch:
     ''' <summary>
     ''' 是否有正在进行中、需要在任务管理页面显示的下载任务？
     ''' </summary>
-    Public Function HasDownloadingTask(Optional IgnoreCustomDownload As Boolean = False) As Boolean
+    Public Function HasDownloadingTask(Optional Filter As Func(Of LoaderBase, Boolean) = Nothing) As Boolean
         Return LoaderTaskbar.Any(
         Function(Task) Task.Show AndAlso Task.State = LoadState.Loading AndAlso
-                       (Not IgnoreCustomDownload OrElse Not Task.Name.ToString.Contains("自定义下载")))
+                       (Filter Is Nothing OrElse Filter(Task)))
     End Function
 
 #End Region

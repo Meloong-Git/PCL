@@ -43,7 +43,13 @@
                IsHitTestVisible="True" SnapsToDevicePixels="False" UseLayoutRounding="False"
                ToolTipService.InitialShowDelay="100">
         <TextBlock.ToolTip>
-            <ToolTip x:Name="ToolTipInfo" />
+            <ToolTip x:Name="ToolTipInfo">
+                <StackPanel>
+                    <TextBlock x:Name="LabTranslation" TextWrapping="Wrap" FontSize="12.5" LineHeight="18" />
+                    <TextBlock x:Name="LabOriginal" TextWrapping="Wrap" FontSize="12.5" LineHeight="18"
+                               Foreground="{StaticResource ColorBrushGray3}" Margin="0,4,0,0" />
+                </StackPanel>
+            </ToolTip>
         </TextBlock.ToolTip>
     </TextBlock>
     <!-- 下边栏 -->

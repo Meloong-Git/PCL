@@ -383,10 +383,21 @@ Public Module ModDownload
         ''' </summary>
         Public RequiredForgeVersion As String
         ''' <summary>
-        ''' 需要的 NeoForge 版本。空字符串为无限制，Nothing 为不兼容，“21.1.0” 表示版本号，“118” 表示 #118 版本号最后一段。
+        ''' 兼容的 NeoForge 版本，格式同 RequiredForgeVersion。
         ''' </summary>
         Public RequiredNeoForgeVersion As String
     End Class
+
+    Private Sub SetOptiFineRequiredVersion(Entry As DlOptiFineListEntry, Raw As String)
+        Raw = Raw.Trim()
+        If Raw.Contains("N/A") Then Return
+        Dim Version = Raw.AfterFirst("Forge").TrimStart(" "c, "#"c)
+        If Raw.StartsWithF("NeoForge") Then
+            Entry.RequiredNeoForgeVersion = Version
+        Else
+            Entry.RequiredForgeVersion = Version
+        End If
+    End Sub
 
     ''' <summary>
     ''' OptiFine 版本列表，主加载器。
@@ -471,17 +482,6 @@ Public Module ModDownload
         Catch ex As Exception
             Throw New Exception("OptiFine BMCLAPI 版本列表解析失败（" & Json.ToString & "）", ex)
         End Try
-    End Sub
-
-    Private Sub SetOptiFineRequiredVersion(Entry As DlOptiFineListEntry, Raw As String)
-        Raw = If(Raw, "").Trim()
-        If Raw.StartsWithF("NeoForge") Then
-            Entry.RequiredNeoForgeVersion = Raw.AfterFirst("NeoForge").TrimStart("#", " ")
-        ElseIf Raw.Contains("N/A") Then
-            Entry.RequiredForgeVersion = Nothing
-        Else
-            Entry.RequiredForgeVersion = Raw.AfterFirst("Forge").TrimStart("#", " ")
-        End If
     End Sub
 
 #End Region

@@ -403,7 +403,7 @@ Public Class PageSelectLeft
     Public Sub Folder_Change(sender As MyListItem, e As RouteEventArgs)
         If Not e.RaiseByMouse OrElse Not sender.Checked Then Return
         '下载或版本修改期间禁止更改游戏文件夹
-        If McInstanceLock.IsAnyLocked OrElse HasDownloadingTask(True) Then
+        If McInstanceLock.IsAnyLocked OrElse HasDownloadingTask(Function(Task) Not Task.Name.Contains("自定义下载")) Then
             Hint("请在其他任务完成后，再切换游戏文件夹！", HintType.Red)
             e.Handled = True
             Return

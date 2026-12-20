@@ -137,11 +137,12 @@ Public Class DragHelper
         ReDim dropFilePaths(CInt(fileCount) - 1)
 
         For i As UInteger = 0 To CInt(fileCount) - 1
-            Dim Length As UInteger = DragQueryFile(wParam, i, Nothing, 0)
-            If Length = 0 Then Continue For
-            Dim sb As New StringBuilder(CInt(Length) + 1)
-            DragQueryFile(wParam, i, sb, sb.Capacity)
-            dropFilePaths(i) = sb.ToString()
+            Dim length As UInteger = DragQueryFile(wParam, i, Nothing, 0)
+            If length = 0 Then Continue For
+            Dim sb As New StringBuilder(CInt(length) + 1)
+            If DragQueryFile(wParam, i, sb, sb.Capacity) = length Then
+                dropFilePaths(i) = sb.ToString()
+            End If
         Next
 
         DragQueryPoint(wParam, dropPoint)

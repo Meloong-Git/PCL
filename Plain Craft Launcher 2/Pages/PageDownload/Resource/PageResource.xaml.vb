@@ -60,6 +60,17 @@ Public Class PageResource
     End Property
     Private _Type As ResourceTypes = -1
 
+    Public Property ShowSource As Boolean
+        Get
+            Return ComboSearchSource.Visibility = Visibility.Visible
+        End Get
+        Set(Value As Boolean)
+            ComboSearchSource.Visibility = If(Value, Visibility.Visible, Visibility.Collapsed)
+            LabSearchSource.Visibility = ComboSearchSource.Visibility
+            Grid.SetColumnSpan(TextSearchName, If(Value, 2, 5))
+        End Set
+    End Property
+
 #End Region
 
 #Region "加载"
