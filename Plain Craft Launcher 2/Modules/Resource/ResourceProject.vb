@@ -38,6 +38,19 @@ Public Class ResourceProject
     ''' </summary>
     Public ReadOnly Description As String
     ''' <summary>
+    ''' 描述的中文译文。
+    ''' 尚未获取到译文时为 Nothing，此时列表显示英文原文。
+    ''' </summary>
+    Public ChineseDescription As String
+    Public Event InfoUpdated(sender As Object, e As EventArgs) '信息更新事件
+    ''' <summary>
+    ''' 设置中文译文，并触发 <see cref="InfoUpdated"/> 事件。
+    ''' </summary>
+    Public Sub SetTranslation(Text As String)
+        ChineseDescription = Text
+        RunInUi(Sub() RaiseEvent InfoUpdated(Me, EventArgs.Empty))
+    End Sub
+    ''' <summary>
     ''' 来源网站的工程页面网址。确保格式一定标准。
     ''' CurseForge：https://www.curseforge.com/minecraft/mc-mods/jei
     ''' Modrinth：https://modrinth.com/mod/technical-enchant
@@ -52,7 +65,7 @@ Public Class ResourceProject
     ''' </summary>
     Public ReadOnly DownloadCount As Integer
     ''' <summary>
-    ''' 所有支持的 Mod 加载器。可能为 <see cref="ModLoaders.None"/>。
+    ''' 任意版本支持过的 Mod 加载器。可能为 <see cref="ModLoaders.None"/>。
     ''' </summary>
     Public ReadOnly ModLoaders As ModLoaders = ModLoaders.None
     ''' <summary>
@@ -83,7 +96,7 @@ Public Class ResourceProject
     ''' <summary>
     ''' 关联的数据库条目。若为 Nothing 则没有。
     ''' </summary>
-    Private Property WikiEntry As WikiEntry
+    Public Property WikiEntry As WikiEntry
         Get
             If Not LoadedDatabase Then
                 LoadedDatabase = True
@@ -173,6 +186,8 @@ Public Class ResourceProject
                     Types = ResourceTypes.ResourcePack
                 ElseIf Website.Contains("/shaders/") Then
                     Types = ResourceTypes.Shader
+                ElseIf Website.Contains("/worlds/") Then
+                    Types = ResourceTypes.Map
                 Else
                     Types = ResourceTypes.DataPack
                 End If
@@ -262,6 +277,14 @@ Public Class ResourceProject
                         Case 6553 : Tags.Add("写实风")
                         Case 6554 : Tags.Add("幻想风")
                         Case 6555 : Tags.Add("原版风")
+                            '地图
+                        Case 248 : Tags.Add("冒险")
+                        Case 249 : Tags.Add("建筑")
+                        Case 250 : Tags.Add("小游戏")
+                        Case 251 : Tags.Add("跑酷")
+                        Case 252 : Tags.Add("解谜")
+                        Case 253 : Tags.Add("生存")
+                        Case 4464 : Tags.Add("需要 Mod")
                             '数据包
                         Case 6948 : Tags.Add("冒险")
                         Case 6949 : Tags.Add("幻想")
@@ -452,7 +475,7 @@ Public Class ResourceProject
     ''' <summary>
     ''' 将当前工程信息实例化为控件。
     ''' </summary>
-    Public Function ToResourceItem(ShowMcVersionDesc As Boolean, ShowLoaderDesc As Boolean) As MyVirtualizingElement(Of MyResourceItem)
+    Public Function ToResourceItem(ShowMcVersionDesc As Boolean, ShowLoaderDesc As Boolean, Optional ProjectModLoaders As ModLoaders? = Nothing) As MyVirtualizingElement(Of MyResourceItem)
         '获取版本描述
         Dim GameVersionDescription As String
         If Drops Is Nothing OrElse Not Drops.Any() Then
@@ -501,16 +524,11 @@ Public Class ResourceProject
         End If
         '获取 Mod 加载器描述
         Dim ModLoaderDescriptionFull As String, ModLoaderDescriptionPart As String
-        Dim ModLoadersForDesc = ModLoaders.Flags().ToList()
+        Dim ModLoadersForDesc = If(ProjectModLoaders, ModLoaders).Flags().ToList()
         Select Case ModLoadersForDesc.Count
             Case 0
-                If ModLoadersForDesc.IsSingle Then
-                    ModLoaderDescriptionFull = "仅 " & ModLoadersForDesc.Single.ToString
-                    ModLoaderDescriptionPart = ModLoadersForDesc.Single.ToString
-                Else
-                    ModLoaderDescriptionFull = "未知"
-                    ModLoaderDescriptionPart = ""
-                End If
+                ModLoaderDescriptionFull = "未知"
+                ModLoaderDescriptionPart = ""
             Case 1
                 ModLoaderDescriptionFull = "仅 " & ModLoadersForDesc.Single.ToString
                 ModLoaderDescriptionPart = ModLoadersForDesc.Single.ToString
@@ -539,7 +557,9 @@ Public Class ResourceProject
                 NewItem.SubTitle = Titles.SubTitle
             End If
             NewItem.Tags = Tags
-            NewItem.Description = Description.ReplaceLineEndings("")
+            '注册事件
+            WeakEventManager(Of ResourceProject, EventArgs).AddHandler(Me, NameOf(InfoUpdated), AddressOf NewItem.UpdateInfo)
+            NewItem.Description = If(ChineseDescription, Description)?.ReplaceLineEndings("")
             '下边栏
             If Not ShowMcVersionDesc AndAlso Not ShowLoaderDesc Then
                 '全部隐藏

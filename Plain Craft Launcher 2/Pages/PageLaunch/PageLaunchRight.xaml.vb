@@ -15,6 +15,14 @@ Public Class PageLaunchRight
 #Region "主页"
 
     ''' <summary>
+    ''' 刷新主页替换标记。
+    ''' </summary>
+    Public Sub RefreshReplaceArguments()
+        LoadedContentHash = Nothing
+        If FrmMain.PageCurrent.Page = FormMain.PageType.Launch Then Refresh()
+    End Sub
+
+    ''' <summary>
     ''' 刷新主页。
     ''' </summary>
     Private Sub Refresh() Handles Me.Loaded
@@ -89,7 +97,7 @@ Public Class PageLaunchRight
                         Url = "https://files.mcimirror.top/PCL"
                     Case 11
                         Logger.Info("主页预设：杂志主页")
-                        Url = "https://gh-proxy.com/https://github.com/Neclyon/Magazine-Homepage-PCL/raw/main/output/Custom.xaml"
+                        Url = "https://magazine.neclyon.dev"
                     Case 12
                         Logger.Info("主页预设：PCL GitHub 仪表盘")
                         Url = "https://ddf.pcl-community.top/Custom.xaml"
@@ -128,7 +136,7 @@ Public Class PageLaunchRight
                         Url = "https://weather-p.kaphia.top/{variable:PCLDailyWeatherPage:choose}.xaml"
                     Case 24
                         Logger.Info("主页预设：新一代狗屁王大杂烩主页")
-                        Url = "https://end.g-fish.dpdns.org/Custom.xaml"
+                        Url = "https://end.g-fish.dpdns.org/{date}"
                 End Select
         End Select
         '联网下载

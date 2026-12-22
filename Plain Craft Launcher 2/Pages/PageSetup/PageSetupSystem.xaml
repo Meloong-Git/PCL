@@ -60,6 +60,8 @@
                             <RowDefinition Height="7" />
                             <RowDefinition Height="28" />
                             <RowDefinition Height="7" />
+                            <RowDefinition Height="22" />
+                            <RowDefinition Height="5" />
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" VerticalAlignment="Center" HorizontalAlignment="Left" Text="来源" Margin="0,0,25,0" />
                         <local:MyComboBox x:Name="ComboDownloadMod" Grid.Row="0" Grid.ColumnSpan="2" local:SettingService.Key="ToolDownloadMod" Grid.Column="1">
@@ -82,6 +84,9 @@
                             <local:MyComboBoxItem Content="标题显示译名，详情显示文件名" IsSelected="True" />
                             <local:MyComboBoxItem Content="标题显示文件名，详情显示译名" />
                         </local:MyComboBox>
+                        <TextBlock Grid.Row="6" VerticalAlignment="Center" HorizontalAlignment="Left" Text="资源简介" Margin="0,0,25,0" />
+                        <local:MyCheckBox Grid.Row="6" Grid.Column="1" HorizontalAlignment="Left" Text="自动翻译为中文" local:SettingService.Key="ToolDownloadTranslateDescription"
+                                          ToolTip="显示由 MCIM 提供的中文翻译" />
                     </Grid>
                 </StackPanel>
             </local:MyCard>

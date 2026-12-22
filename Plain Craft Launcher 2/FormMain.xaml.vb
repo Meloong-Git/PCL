@@ -11,12 +11,28 @@ Public Class FormMain
         Dim FeatureList As New List(Of KeyValuePair(Of Integer, String))
         '统计更新日志条目
         If BuildType = BuildTypes.Release Then
+            If LastVersion < 421 Then 'Release 2.99.2.0
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：地图下载"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "新增：Mod、整合包等社区资源的简介会自动翻译成中文"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "修复：无法从 CurseForge 下载部分文件"))
+                FeatureCount += 7
+                BugCount += 9
+            End If
+            If LastVersion < 419 Then 'Release 2.99.1.1
+                FeatureCount += 1
+            End If
+            If LastVersion < 417 Then 'Release 2.99.1.0
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "优化：重做 PCL 的更新流程，以减少流量消耗、提高安全性"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(2, "优化：增加签名校验、警告弹窗等，以提高安全性"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "修复：多个安全性优化与修复"))
+                FeatureCount += 16
+                BugCount += 10
+            End If
             If LastVersion < 415 Then 'Release 2.99.0.1
-                FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "删除：MC 下载功能相关入口"))
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "优化：为设置更新添加部分黑名单"))
             End If
             If LastVersion < 413 Then 'Release 2.99.0.0
-                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "删除：为遵守相关法律法规，PCL 不再提供 MC 下载功能，非常抱歉 qwq……"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "删除：PCL 不再提供 MC 下载功能，非常抱歉 qwq……"))
             End If
             If LastVersion < 411 Then 'Release 2.14.0.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：允许修改、添加、移除、更新已安装版本的各个组件，可从版本设置中进入"))
@@ -107,12 +123,28 @@ Public Class FormMain
             '3：BUG+ IMP* FEAT-
             '2：BUG* IMP-
             '1：BUG-
+            If LastVersion < 422 Then 'Snapshot 2.99.2.0
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：地图下载"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "新增：Mod、整合包等社区资源的简介会自动翻译成中文"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "修复：无法从 CurseForge 下载部分文件"))
+                FeatureCount += 7
+                BugCount += 9
+            End If
+            If LastVersion < 420 Then 'Snapshot 2.99.1.1
+                FeatureCount += 1
+            End If
+            If LastVersion < 418 Then 'Snapshot 2.99.1.0
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "优化：重做 PCL 的更新流程，以减少流量消耗、提高安全性"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(2, "优化：增加签名校验、警告弹窗等，以提高安全性"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "修复：多个安全性优化与修复"))
+                FeatureCount += 16
+                BugCount += 10
+            End If
             If LastVersion < 416 Then 'Snapshot 2.99.0.1
-                FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "删除：MC 下载功能相关入口"))
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "优化：为设置更新添加部分黑名单"))
             End If
             If LastVersion < 414 Then 'Snapshot 2.99.0.0
-                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "删除：为遵守相关法律法规，PCL 不再提供 MC 下载功能，非常抱歉 qwq……"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "删除：PCL 不再提供 MC 下载功能，非常抱歉 qwq……"))
             End If
             If LastVersion < 412 Then 'Snapshot 2.14.0.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：允许修改、添加、移除、更新已安装版本的各个组件，可从版本设置中进入"))
@@ -1084,7 +1116,7 @@ Public Class FormMain
                     RunInUi(Sub() FrmMain.PageChange(FormMain.PageType.TaskManager))
                     Return
                 Catch ex As Exception
-                    If RestrictMcDownload AndAlso ex.Message = "为遵守相关法律法规，PCL 不再提供 MC 下载功能，非常抱歉 qwq……" Then
+                    If Not HasDeveloperKey AndAlso ex.Message = "PCL 不再提供 MC 下载功能，非常抱歉 qwq……" Then
                         Hint(ex.Message, HintType.Red)
                         Return
                     End If
@@ -1242,6 +1274,7 @@ Public Class FormMain
         DownloadDataPack = 4
         DownloadResourcePack = 5
         DownloadShader = 6
+        DownloadMap = 7
         SetupLaunch = 0
         SetupLink = 1
         SetupUI = 2

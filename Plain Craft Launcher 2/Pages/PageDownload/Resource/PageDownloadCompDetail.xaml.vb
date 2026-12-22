@@ -1,5 +1,3 @@
-Imports System.Collections.ObjectModel
-
 Public Class PageDownloadResourceDetail
     Private ResourceItem As MyResourceItem = Nothing
 
@@ -272,7 +270,7 @@ GroupDone:
         End If
         '实例化每个元素
         For Each Version In Versions
-            If Not RestrictMcDownload AndAlso TargetResourceType = ResourceTypes.ModPack Then
+            If HasDeveloperKey AndAlso TargetResourceType = ResourceTypes.ModPack Then
                 Stack.Children.Add(Version.ToListItem(AddressOf Install_Click, AddressOf Save_Click, IsBadDisplay:=HasDuplicates))
             Else
                 Stack.Children.Add(Version.ToListItem(AddressOf Save_Click, IsBadDisplay:=HasDuplicates))
@@ -336,10 +334,7 @@ GroupDone:
 
             '获取版本名
             Dim PackName As String = Project.TranslatedName.Replace(".zip", "").Replace(".rar", "").Replace(".mrpack", "").Replace("\", "＼").Replace("/", "／").Replace("|", "｜").Replace(":", "：").Replace("<", "＜").Replace(">", "＞").Replace("*", "＊").Replace("?", "？").Replace("""", "").Replace("： ", "：")
-            Dim Validate As New ValidateFolderName(McFolderSelected & "versions")
-            If Validate.Validate(PackName) <> "" Then PackName = ""
-            Dim InstanceName As String = MyMsgBoxInput("输入版本名称", "", PackName, New Collection(Of Validate) From {Validate})
-            If String.IsNullOrEmpty(InstanceName) Then Return
+            Dim InstanceName As String = GetModpackInstanceName(PackName, AlwaysAsk:=True)
 
             '构造步骤加载器
             Dim Loaders As New List(Of LoaderBase)
@@ -386,6 +381,7 @@ GroupDone:
                     Case ResourceTypes.Mod : Desc = "Mod "
                     Case ResourceTypes.ResourcePack : Desc = "资源包"
                     Case ResourceTypes.Shader : Desc = "光影包"
+                    Case ResourceTypes.Map : Desc = "地图"
                     Case ResourceTypes.DataPack : Desc = "数据包"
                 End Select
                 '确认默认保存位置
@@ -396,6 +392,7 @@ GroupDone:
                         Case ResourceTypes.Mod : SubFolder = "mods\"
                         Case ResourceTypes.ResourcePack : SubFolder = "resourcepacks\"
                         Case ResourceTypes.Shader : SubFolder = "shaderpacks\"
+                        Case ResourceTypes.Map : SubFolder = "saves\"
                         Case ResourceTypes.DataPack : SubFolder = "" '导航到版本根目录
                     End Select
                     Dim IsInstanceSuitable As Func(Of McInstance, Boolean) = Nothing
@@ -485,23 +482,19 @@ GroupDone:
                     End If
                 End If
                 '获取基本信息
-                Dim FileName As String
-                If Project.TranslatedName = Project.RawName Then
-                    FileName = File.FileName
-                Else
+                Dim FileName As String = File.FileName
+                If Project.TranslatedName <> Project.RawName Then
                     Dim ChineseName As String = Project.TranslatedName.BeforeFirst(" (").BeforeFirst(" - ").
                         Replace("\", "＼").Replace("/", "／").Replace("|", "｜").Replace(":", "：").Replace("<", "＜").Replace(">", "＞").Replace("*", "＊").Replace("?", "？").Replace("""", "").Replace("： ", "：")
                     Select Case Settings.Get(Of Integer)("ToolDownloadTranslateV2")
                         Case 0
-                            FileName = $"【{ChineseName}】{File.FileName}"
+                            FileName = $"【{ChineseName}】{FileName}"
                         Case 1
-                            FileName = $"[{ChineseName}] {File.FileName}"
+                            FileName = $"[{ChineseName}] {FileName}"
                         Case 2
-                            FileName = $"{ChineseName}-{File.FileName}"
+                            FileName = $"{ChineseName}-{FileName}"
                         Case 3
-                            FileName = $"{File.FileName}-{ChineseName}"
-                        Case Else
-                            FileName = File.FileName
+                            FileName = $"{FileName}-{ChineseName}"
                     End Select
                 End If
                 If File.ResourceType = ResourceTypes.Mod Then FileName = FileName.Replace("~", "-") '~ 会导致 Mixin 加载失败
@@ -525,7 +518,7 @@ GroupDone:
                     Dim Loader As New LoaderCombo(Of Integer)(LoaderName, Loaders) With {.OnStateChanged =
                     Sub(MyLoader)
                         LoaderStateChangedHintOnly(MyLoader)
-                        If MyLoader.State = LoadState.Finished AndAlso File.ResourceType = ResourceTypes.ModPack Then OpenExplorer(Target)
+                        If MyLoader.State = LoadState.Finished AndAlso (File.ResourceType = ResourceTypes.ModPack OrElse File.ResourceType = ResourceTypes.Map) Then OpenExplorer(Target)
                     End Sub}
                     Loader.Start(1)
                     LoaderTaskbarAdd(Loader)

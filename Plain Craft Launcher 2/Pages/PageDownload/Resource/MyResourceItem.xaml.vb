@@ -34,12 +34,27 @@ Public Class MyResourceItem
         Set(value As String)
             If LabInfo.Text = value Then Return
             LabInfo.Text = value
+            If LabInfo.IsMouseOver Then RefreshDescriptionToolTip()
         End Set
     End Property
+    ''' <summary>
+    ''' 资源信息更新后触发。
+    ''' </summary>
+    Public Sub UpdateInfo(sender As Object, e As EventArgs)
+        Dim Project = DirectCast(sender, ResourceProject)
+        Description = If(Project.ChineseDescription, Project.Description)?.ReplaceLineEndings("")
+    End Sub
     '指向时扩展描述
-    Private Sub LabInfo_MouseEnter(sender As Object, e As MouseEventArgs) Handles LabInfo.MouseEnter
-        ToolTipInfo.Content = LabInfo.Text
-        LabInfo.ToolTip = If(IsTextTrimmed(LabInfo), ToolTipInfo, Nothing)
+    Private Sub RefreshDescriptionToolTip() Handles LabInfo.MouseEnter
+        Dim Project = DirectCast(Tag, ResourceProject)
+        If Project.ChineseDescription IsNot Nothing AndAlso Project.ChineseDescription <> Project.Description Then
+            LabTranslation.Text = Project.ChineseDescription
+            LabOriginal.Text = Project.Description
+            ToolTipService.SetInitialShowDelay(LabInfo, 300)
+            LabInfo.ToolTip = ToolTipInfo
+        Else
+            LabInfo.ToolTip = If(IsTextTrimmed(LabInfo), LabInfo.Text, Nothing)
+        End If
     End Sub
 
     'Tag
@@ -104,6 +119,9 @@ Public Class MyResourceItem
                 Case FormMain.PageSubType.DownloadShader
                     TargetType = ResourceTypes.Shader
                     TargetInstance = FrmDownloadShader.Content.Loader.Input.GameVersion
+                Case FormMain.PageSubType.DownloadMap
+                    TargetType = ResourceTypes.Map
+                    TargetInstance = FrmDownloadMap.Content.Loader.Input.GameVersion
             End Select
         Else
             '从详情页进入（查看前置）

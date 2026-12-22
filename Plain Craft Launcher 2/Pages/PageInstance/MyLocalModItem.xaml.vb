@@ -462,6 +462,14 @@ Public Class MyLocalModItem
     Private Sub ShowUpdateLog()
         Dim CurseForgeUrl As String = Entry.ChangelogUrls.FirstOrDefault(Function(x) x.Contains("curseforge.com"))
         Dim ModrinthUrl As String = Entry.ChangelogUrls.FirstOrDefault(Function(x) x.Contains("modrinth.com"))
+        '同一版本在两个平台的文件哈希可能不同，用百科记录补全另一平台的链接
+        If ModrinthUrl Is Nothing AndAlso CurseForgeUrl IsNot Nothing Then
+            Dim Slug = Entry.Project?.WikiEntry?.Slugs.GetOrDefault(ResourcePlatforms.Modrinth)
+            If Slug IsNot Nothing Then ModrinthUrl = $"https://modrinth.com/mod/{Slug}/changelog?g={PageInstanceLeft.Instance.Version.VanillaName}"
+        ElseIf CurseForgeUrl Is Nothing AndAlso ModrinthUrl IsNot Nothing Then
+            Dim Slug = Entry.Project?.WikiEntry?.Slugs.GetOrDefault(ResourcePlatforms.CurseForge)
+            If Slug IsNot Nothing Then CurseForgeUrl = $"https://www.curseforge.com/minecraft/mc-mods/{Slug}/files"
+        End If
         If CurseForgeUrl Is Nothing OrElse ModrinthUrl Is Nothing Then
             OpenWebsite(Entry.ChangelogUrls.First)
         Else

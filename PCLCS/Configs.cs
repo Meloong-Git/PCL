@@ -1,6 +1,8 @@
 namespace PCLCS;
 public static class Configs {
 
+    public static readonly ConfigEntry<string> DeveloperKey = new("DeveloperKey", "");
+
     public static readonly DynamicConfigEntry<McInstallManifest> McInstallManifest = new("MinecraftInstallManifest", null);
 
     // Java
