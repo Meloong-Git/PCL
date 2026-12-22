@@ -1833,13 +1833,20 @@ NextInstance:
 
         '更新 options.txt
         Dim SetupFileAddress As String = McInstanceSelected.PathIndie & "options.txt"
-        If Not FileUtils.Exists(SetupFileAddress) Then
+        Dim HasSetupFile As Boolean = FileUtils.Exists(SetupFileAddress)
+        If Not HasSetupFile Then
             'Yosbr Mod 兼容（#2385）：https://www.curseforge.com/minecraft/mc-mods/yosbr
             Dim YosbrFileAddress As String = McInstanceSelected.PathIndie & "config\yosbr\options.txt"
             If FileUtils.Exists(YosbrFileAddress) Then
                 McLaunchLog("将修改 Yosbr Mod 中的 options.txt")
                 SetupFileAddress = YosbrFileAddress
                 WriteIni(SetupFileAddress, "lang", "none") '忽略默认语言
+            Else
+                Dim DefaultOptionsFileAddress As String = McInstanceSelected.PathIndie & "config\defaultoptions\options.txt"
+                If FileUtils.Exists(DefaultOptionsFileAddress) Then
+                    McLaunchLog("将修改 Default Options 中的 options.txt")
+                    SetupFileAddress = DefaultOptionsFileAddress
+                End If
             End If
         End If
         Try
