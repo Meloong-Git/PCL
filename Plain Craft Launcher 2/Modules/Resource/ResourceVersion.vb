@@ -94,6 +94,10 @@ Public Class ResourceVersion
     ''' </summary>
     Public Hash As String = Nothing
     ''' <summary>
+    ''' 平台返回的原始 Hash 列表，可能为空。
+    ''' </summary>
+    Public RawHashes As JArray = Nothing
+    ''' <summary>
     ''' 文件大小。不可用时为 -1。
     ''' </summary>
     Public Size As Integer = -1
@@ -128,8 +132,9 @@ Public Class ResourceVersion
                 .FileName = Data("fileName")
                 .Size = Data("fileLength")
                 If .Size = 0 Then .Size = -1 'CurseForge 可能错误地返回 0 尺寸（#9104）
-                .Hash = CType(Data("hashes"), JArray).ToList.FirstOrDefault(Function(s) s("algo").ToObject(Of Integer) = 1)?("value")?.ToString().Lower()
-                If .Hash Is Nothing Then .Hash = CType(Data("hashes"), JArray).ToList.FirstOrDefault(Function(s) s("algo").ToObject(Of Integer) = 2)?("value")?.ToString().Lower()
+                .RawHashes = TryCast(Data("hashes"), JArray)
+                .Hash = .RawHashes?.FirstOrDefault(Function(s) s("algo").ToObject(Of Integer) = 1)?("value")?.ToString().Lower()
+                If .Hash Is Nothing Then .Hash = .RawHashes?.FirstOrDefault(Function(s) s("algo").ToObject(Of Integer) = 2)?("value")?.ToString().Lower()
                 'DownloadAddress
                 Dim Url = Data("downloadUrl").ToString
                 If Url = "" Then Url = $"https://edge.forgecdn.net/files/{CInt(.Id) \ 1000}/{CInt(.Id) Mod 1000}/{ .FileName}"
