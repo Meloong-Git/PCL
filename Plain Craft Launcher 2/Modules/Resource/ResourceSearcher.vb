@@ -564,17 +564,24 @@ NextPage:
 
 #Region "翻译新增的搜索结果"
 
+        TranslateProjects(RealResults)
+
+#End Region
+
+    End Sub
+
+    Public Shared Sub TranslateProjects(Projects As IEnumerable(Of ResourceProject))
         If Not Settings.Get(Of Boolean)("ToolDownloadTranslateDescription") Then Return
         Static CacheProject As New JsonConfigProvider(PathTemp & "Cache\ResourceTranslation.json")
         Static AttemptedProject As New ConcurrentDictionary(Of (Key As String, Original As String), Boolean)
         Dim PendingProject As New List(Of (Project As ResourceProject, Key As String))
         '获取需要翻译的项目
-        For Each Project In RealResults
+        For Each Project In Projects
             If String.IsNullOrWhiteSpace(Project.Description) Then Continue For
             Dim Key = $"{Project.Platform}:{Project.Id}"
             Dim Entry = TryCast(CacheProject.Read(Of JToken)(Key, Nothing, False), JObject)
             If Entry?("Original")?.ToString() = Project.Description AndAlso Not String.IsNullOrWhiteSpace(Entry("Text")?.ToString()) Then
-                Project.ChineseDescription = Entry("Text").ToString()
+                Project.SetTranslation(Entry("Text").ToString())
             ElseIf AttemptedProject.TryAdd((Key, Project.Description), True) Then
                 PendingProject.Add((Project, Key))
             End If
@@ -584,20 +591,20 @@ NextPage:
             Sub()
                 Try
                     '拼接请求
-                    Dim Projects = Batch.ToDictionary(Function(p) p.Project.Id)
+                    Dim ProjectMap = Batch.ToDictionary(Function(p) p.Project.Id)
                     Dim IsCF = Batch.Key = ResourcePlatforms.CurseForge
                     Dim Url = "https://mod.mcimirror.top/translate/" & If(IsCF, "curseforge", "modrinth")
                     Dim Body As New JObject
                     If IsCF Then
-                        Body("modids") = JArray.FromObject(Projects.Keys.Select(Function(Id) CInt(Id)))
+                        Body("modids") = JArray.FromObject(ProjectMap.Keys.Select(Function(Id) CInt(Id)))
                     Else
-                        Body("project_ids") = JArray.FromObject(Projects.Keys)
+                        Body("project_ids") = JArray.FromObject(ProjectMap.Keys)
                     End If
                     Dim Results = JArray.Parse(NetRequestByClientRetry(Url, HttpMethod.Post, Content:=Body.ToString(), ContentType:="application/json", RequireJson:=True, Encoding:=Encoding.UTF8))
                     Dim IdField = If(IsCF, "modid", "project_id")
                     '处理结果
                     For Each Result As JObject In Results
-                        Dim Target = Projects.GetOrDefault(If(Result(IdField)?.ToString(), ""))
+                        Dim Target = ProjectMap.GetOrDefault(If(Result(IdField)?.ToString(), ""))
                         If Target.Project Is Nothing Then Continue For
                         Dim Translation As String = Result("translated")
                         If String.IsNullOrWhiteSpace(Translation) OrElse Target.Project.Description <> CStr(Result("original")) Then Continue For
@@ -609,9 +616,6 @@ NextPage:
                 End Try
             End Sub, $"{Batch.Key} Translation")
         Next
-
-#End Region
-
     End Sub
 
 End Class
