@@ -1,4 +1,4 @@
-Imports System.Windows.Forms
+﻿Imports System.Windows.Forms
 
 Public Class MyLocalModItem
 
@@ -323,6 +323,10 @@ Public Class MyLocalModItem
     Private HasEnteredViewport As Boolean = False
     Private Sub FirstEnterScrollViewerViewport()
         HasEnteredViewport = True
+        If Entry.Project IsNot Nothing Then
+            WeakEventManager(Of ResourceProject, EventArgs).AddHandler(
+                Entry.Project, NameOf(ResourceProject.InfoUpdated), AddressOf UpdateInfo)
+        End If
         Refresh()
     End Sub
     Public Sub Refresh()
@@ -366,7 +370,17 @@ Public Class MyLocalModItem
             NewDescription = DescFileName
         End If
         If Entry.Project IsNot Nothing Then
-            NewDescription += ": " & Entry.Project.Description.ReplaceLineEndings("")
+            Dim ProjectDescription = If(
+                Settings.Get(Of Boolean)("ToolDownloadTranslateDescription"),
+                If(Entry.Project.ChineseDescription, Entry.Project.Description),
+                Entry.Project.Description)
+            NewDescription += ": " & ProjectDescription.ReplaceLineEndings("")
+            LabInfo.ToolTip = If(
+                Settings.Get(Of Boolean)("ToolDownloadTranslateDescription") AndAlso
+                Not String.IsNullOrWhiteSpace(Entry.Project.ChineseDescription) AndAlso
+                Entry.Project.ChineseDescription <> Entry.Project.Description,
+                Entry.Project.ChineseDescription & vbCrLf & vbCrLf & Entry.Project.Description,
+                Nothing)
         ElseIf Entry.Description IsNot Nothing Then
             NewDescription += ": " & Entry.Description.ReplaceLineEndings("")
         End If
@@ -406,6 +420,10 @@ Public Class MyLocalModItem
         End If
         '标签
         If Entry.Project IsNot Nothing Then Tags = Entry.Project.Tags
+    End Sub
+
+    Public Sub UpdateInfo(sender As Object, e As EventArgs)
+        Refresh()
     End Sub
 
     Public Sub RefreshColor(sender As Object, e As EventArgs) Handles Me.MouseEnter, Me.MouseLeave, Me.MouseLeftButtonDown, Me.MouseLeftButtonUp, Me.Changed
