@@ -182,27 +182,23 @@ Public Class MyCard
         Dim AnimList As New List(Of AniData)
         Dim AbsDelta = Math.Abs(Delta)
 
-        If AbsDelta <= 800 Then
+        If AbsDelta <= 100 OrElse (Delta < 0 AndAlso AbsDelta <= 800) Then
             '短距离，直接使用 150ms 的缓动动画
             AnimList.Add(AaHeight(Me, Delta, 150,, New AniEaseOutFluent(AniEasePower.ExtraStrong)))
         Else
             Dim EaseLength As Integer, EaseTime As Integer
             Dim InitSpeed As Integer '到达缓动区前的初速度
-            If Delta < 0 AndAlso AbsDelta - EaseLength > 5000 * 0.1 Then
+            If Delta < 0 Then
                 '收回距离过长 (>0.1s)，强制以 100ms 完成匀速段，然后让减速段更长
                 EaseLength = 200
                 EaseTime = 150
                 InitSpeed = (AbsDelta - EaseLength) / 0.1
-            ElseIf Delta > 0 AndAlso AbsDelta - EaseLength > 5000 * 0.6 Then
-                '展开距离过长 (>0.6s)，以 5000 速度展示 300ms 匀速段，剩下的距离全部归入减速段
-                InitSpeed = 5000
-                EaseLength = AbsDelta - InitSpeed * 0.3
-                EaseTime = 400
             Else
-                '中程，匀速地快速展开（或收回）
-                EaseLength = 150
-                EaseTime = 200
-                InitSpeed = 4000
+                '展开距离较长：保留 3000px/s 匀速段，末尾最多 800px 用 300ms 减速段收尾。
+                '不能让较长的卡片也走 150ms 短动画，否则整体速度过快，看起来像瞬间展开。
+                InitSpeed = 3000
+                EaseLength = CInt(Math.Min(800, AbsDelta / 2))
+                EaseTime = 300
             End If
             '匀速段
             AnimList.Add(AaHeight(Me, (AbsDelta - EaseLength) * Math.Sign(Delta),
