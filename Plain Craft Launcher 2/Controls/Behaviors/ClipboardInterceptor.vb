@@ -117,10 +117,11 @@ Namespace Controls.Behaviors
                     '将换行符替换为空格（#7825）
                     If Not tb.AcceptsReturn Then pasteText = pasteText.ReplaceLineEndings(" ", mergeMultiple:=True)
 
-                    Dim start = tb.SelectionStart
+                    'TextChanged 可能合并粘贴内容中的换行符，根据选区后的文本长度定位光标
+                    Dim suffixLength = tb.Text.Length - tb.SelectionStart - tb.SelectionLength
 
                     tb.SelectedText = pasteText
-                    tb.CaretIndex = start + pasteText.Length
+                    tb.CaretIndex = Math.Max(0, tb.Text.Length - suffixLength)
                     tb.SelectionLength = 0
                 End If
             Catch ex As Exception
