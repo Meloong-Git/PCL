@@ -194,10 +194,11 @@ Public Class MyCard
                 EaseTime = 150
                 InitSpeed = (AbsDelta - EaseLength) / 0.1
             ElseIf Delta > 0 AndAlso AbsDelta - EaseLength > 5000 * 0.6 Then
-                '展开距离过长 (>0.6s)，以 5000 速度展示 300ms 匀速段，剩下的距离全部归入减速段
+                '展开距离过长 (>0.6s)：按 5000px/s 匀速展开，只把末尾最多 800px 交给减速段。
+                '减速段时长取 2 倍路程/初速度，避免卡片越长反而越接近 400ms 线性平移。
                 InitSpeed = 5000
-                EaseLength = AbsDelta - InitSpeed * 0.3
-                EaseTime = 400
+                EaseLength = CInt(Math.Min(800, AbsDelta / 2))
+                EaseTime = Math.Max(200, CInt(EaseLength / InitSpeed * 2000))
             Else
                 '中程，匀速地快速展开（或收回）
                 EaseLength = 150
