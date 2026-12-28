@@ -827,6 +827,8 @@ ExitDataLoad:
             Dim OldName = Name
             Dim OldPath = PathVersion
             Dim NewPath = PathUtils.AddSlashSuffix(Path.Combine(PathUtils.RemoveLastPart(OldPath), NewName))
+            '名称没有变化时不必进行任何文件操作
+            If String.CompareOrdinal(OldPath, NewPath) = 0 Then Return Me
             '重新读取版本 JSON 信息，避免 JsonObject 中已被合并的项被重新存储
             Dim JsonObject As JObject
             Dim OldJsonPath = GetJsonPath()
@@ -850,7 +852,10 @@ ExitDataLoad:
                 FileUtils.Write(NewPath & "PCL\Setup.ini", FileUtils.ReadAsString(NewPath & "PCL\Setup.ini").Replace(OldPath, NewPath))
             End If
             '更改已选中的版本
-            If ReadIni(McFolderSelected & "PCL.ini", "Version") = OldName Then WriteIni(McFolderSelected & "PCL.ini", "Version", NewName)
+            '仅修改大小写时也要同步，否则下次启动会按旧记录找不到该版本（#9675）
+            If String.Equals(ReadIni(McFolderSelected & "PCL.ini", "Version"), OldName, StringComparison.OrdinalIgnoreCase) Then
+                WriteIni(McFolderSelected & "PCL.ini", "Version", NewName)
+            End If
             '更新版本 Json
             Try
                 JsonObject("id") = NewName

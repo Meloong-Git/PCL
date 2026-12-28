@@ -103,13 +103,14 @@ Public Class PageInstanceOverall
 
     '重命名版本
     Private Sub BtnDisplayRename_Click(sender As Object, e As EventArgs) Handles BtnDisplayRename.Click
+        Dim OldName As String = ""
         Try
             If McInstanceLock.IsLocked(PageInstanceLeft.Instance) Then
                 Hint("该版本正在被修改，请稍后再重命名！", HintType.Red)
                 Return
             End If
             '确认输入的新名称
-            Dim OldName As String = PageInstanceLeft.Instance.Name
+            OldName = PageInstanceLeft.Instance.Name
             '修改此部分的同时修改快速安装的版本名检测*
             Dim NewName As String = MyMsgBoxInput("重命名版本", "", OldName, New ObjectModel.Collection(Of Validate) From {
                 New ValidateFolderName(McFolderSelected & "versions", IgnoreList:=New List(Of String) From {OldName})
@@ -123,7 +124,13 @@ Public Class PageInstanceOverall
             Reload()
             LoaderFolderRun(McInstanceListLoader, McFolderSelected, LoaderFolderRunType.ForceRun, MaxDepth:=1, ExtraPath:="versions\")
         Catch ex As Exception
-            Logger.Error(ex, "重命名版本失败", LogBehavior.Alert)
+            If TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException Then
+                '文件夹被占用或仅大小写变化时，Windows 只会报“访问被拒绝”，这里换成能照着做的提示（#9675）
+                Logger.Error(ex, $"重命名版本 {OldName} 失败：版本文件夹可能正被占用", LogBehavior.None)
+                Hint("重命名失败：版本文件夹正被其他程序占用（游戏未完全退出、文件被资源管理器或杀毒软件占用），请关闭后重试。", HintType.Red)
+            Else
+                Logger.Error(ex, "重命名版本失败", LogBehavior.Alert)
+            End If
         End Try
     End Sub
 
