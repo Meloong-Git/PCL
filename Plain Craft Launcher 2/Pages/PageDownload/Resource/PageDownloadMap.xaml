@@ -1,0 +1,16 @@
+<local:MyPageRight
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:PCL" x:Class="PageDownloadMap"
+    PanScroll="Content">
+    <local:PageResource x:Name="Content" PageType="Map" ShowSource="False" TypeName="地图" TypeNameSpaced="地图">
+        <local:MyComboBoxItem Tag="" Content="全部" IsSelected="True" />
+        <local:MyComboBoxItem Content="冒险" Tag="248/" />
+        <local:MyComboBoxItem Content="建筑" Tag="249/" />
+        <local:MyComboBoxItem Content="小游戏" Tag="250/" />
+        <local:MyComboBoxItem Content="跑酷" Tag="251/" />
+        <local:MyComboBoxItem Content="解谜" Tag="252/" />
+        <local:MyComboBoxItem Content="生存" Tag="253/" />
+        <local:MyComboBoxItem Content="需要 Mod" Tag="4464/" />
+    </local:PageResource>
+</local:MyPageRight>

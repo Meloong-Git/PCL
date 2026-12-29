@@ -473,7 +473,8 @@ NextInner:
 
     '登录主模块加载器
     Public McLoginLoader As New LoaderTask(Of McLoginData, McLoginResult)("登录", AddressOf McLoginStart, AddressOf McLoginInput, ThreadPriority.BelowNormal) With
-        {.ReloadTimeout = 1, .ProgressWeight = 15, .Block = False}
+        {.ReloadTimeout = 1, .ProgressWeight = 15, .Block = False,
+         .OnStateChanged = Sub(Loader) If Loader.State = LoadState.Finished Then FrmLaunchRight.RefreshReplaceArguments()}
     Public Function McLoginInput() As McLoginData
         Dim LoginData As McLoginData = Nothing
         Dim LoginType = Settings.Get(Of McLoginType)("LoginType")

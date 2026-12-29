@@ -266,6 +266,9 @@
     <Compile Include="Pages\PageDownload\Resource\PageDownloadPack.xaml.vb">
       <DependentUpon>PageDownloadPack.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Pages\PageDownload\Resource\PageDownloadMap.xaml.vb">
+      <DependentUpon>PageDownloadMap.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Pages\PageDownload\Resource\PageDownloadShader.xaml.vb">
       <DependentUpon>PageDownloadShader.xaml</DependentUpon>
     </Compile>
@@ -513,6 +516,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\PageDownload\Resource\PageDownloadPack.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PageDownload\Resource\PageDownloadMap.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

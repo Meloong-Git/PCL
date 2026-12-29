@@ -83,6 +83,7 @@ Public Class PageLaunchLeft
                 IsLoadFinished = True
                 RefreshButtonsUI()
                 RefreshPage(False, False) '有可能选择的版本变化了，需要重新刷新
+                FrmLaunchRight.RefreshReplaceArguments()
                 If McLoginAble() = "" Then McLoginLoader.Start() '自动登录
                 '用于自动化测试生成的程序是否可以正常运行
                 If Environment.CommandLine.Contains("--test") Then
@@ -639,7 +640,7 @@ Finish:
             CurrentState = 0
         Else
             If McInstanceSelected Is Nothing Then
-                If RestrictMcDownload OrElse (Settings.Get(Of Boolean)("UiHiddenPageDownload") AndAlso Not PageSetupUI.HiddenForceShow) Then
+                If Settings.Get(Of Boolean)("UiHiddenPageDownload") AndAlso Not PageSetupUI.HiddenForceShow Then
                     CurrentState = 1
                 Else
                     CurrentState = 2

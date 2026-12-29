@@ -456,6 +456,9 @@ Public Module ModJava
                         Dim JavaLoader = CreateJavaDownloadLoader(JavaToDownload)
                         Try
                             JavaLoader.WaitForExit(IsForceRestart:=True, c:=c, p:=p?.SplitTo(0.95))
+                        Catch exx As Exception
+                            exx.ThrowIfCanceled()
+                            Logger.Warn(exx, "在选择 Java 时自动下载 Java 失败", LogBehavior.Toast)
                         Finally
                             JavaLoader.Cancel() '确保取消时中止 Java 下载
                         End Try

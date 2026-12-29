@@ -4,6 +4,7 @@ Public Module LocalResourceLoaders
     Public LocalResourceLoader As New LoaderTask(Of String, List(Of LocalResourceFile))("LocalResourceLoader", AddressOf LocalResourceFileLoad)
     Private Sub LocalResourceFileLoad(Loader As LoaderTask(Of String, List(Of LocalResourceFile)))
         Try
+            Dim Target = PageInstanceLeft.Instance.Version
             RunInUiWait(Sub() If FrmInstanceMod IsNot Nothing Then FrmInstanceMod.Load.ShowProgress = False)
 
             '等待 Mod 更新完成
@@ -18,7 +19,7 @@ Public Module LocalResourceLoaders
                 Finally
                     RunInUiWait(Sub() If FrmInstanceMod IsNot Nothing Then FrmInstanceMod.Load.Text = "正在加载 Mod 列表")
                 End Try
-                FrmInstanceMod.LoaderRun(LoaderFolderRunType.UpdateOnly)
+                LoaderFolderRun(Loader, Loader.Input, LoaderFolderRunType.UpdateOnly)
             End If
 
             '获取 Mod 文件夹下的可用文件列表
@@ -89,7 +90,7 @@ Public Module LocalResourceLoaders
 
             '开始联网加载
             'TODO: 添加信息获取中提示
-            LocalResourceOnlineLoader.Start((ModList, Cache, PageInstanceLeft.Instance.Version), IsForceRestart:=True)
+            LocalResourceOnlineLoader.Start((ModList, Cache, Target), IsForceRestart:=True)
 
         Catch ex As Exception
             Logger.Warn(ex, "Mod 列表加载失败")
@@ -106,6 +107,10 @@ Public Module LocalResourceLoaders
         '读取缓存，获取需要更新的 Mod 列表
         For Each ModEntry As LocalResourceFile In Loader.Input.ModList
             If Loader.IsCanceled Then Return
+            If ModEntry.File.Length > Integer.MaxValue Then '#8976
+                Logger.Info($"文件过大，跳过联网获取 Mod 信息：{ModEntry.File.Name}")
+                Continue For
+            End If
             Dim CacheKey = ModEntry.ModrinthHash & Loader.Input.Target.VanillaName & ModLoaders
             If Cache.ContainsKey(CacheKey) Then
                 ModEntry.FromJson(Cache(CacheKey))

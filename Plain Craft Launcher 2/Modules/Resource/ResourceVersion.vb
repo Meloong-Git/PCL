@@ -132,7 +132,7 @@ Public Class ResourceVersion
                 If .Hash Is Nothing Then .Hash = CType(Data("hashes"), JArray).ToList.FirstOrDefault(Function(s) s("algo").ToObject(Of Integer) = 2)?("value")?.ToString().Lower()
                 'DownloadAddress
                 Dim Url = Data("downloadUrl").ToString
-                If Url = "" Then Url = $"https://edge.forgecdn.net/files/{CInt(.Id.ToString.Substring(0, 4))}/{CInt(.Id.ToString.Substring(4))}/{ .FileName}"
+                If Url = "" Then Url = $"https://edge.forgecdn.net/files/{CInt(.Id) \ 1000}/{CInt(.Id) Mod 1000}/{ .FileName}"
                 .DownloadUrls = ParseCurseForgeDownloadUrls(Url.Replace(.FileName, StringUtils.UrlEscape(.FileName))) '对脑残 CurseForge 的下载地址进行多种修正
                 .DownloadUrls.Add(DlSourceModGet(Url)) '添加镜像源；注意 MCIM 源不支持 URL 编码后的文件名，必须传入 URL 编码前的文件名
                 .DownloadUrls = .DownloadUrls.Distinct.ToList '最终去重
@@ -398,8 +398,8 @@ Public Class ResourceVersion
         If TrackLoader.Flags.Any Then Arguments.Add("mr_loader", TrackLoader.Flags.First.ToString.Lower)
         Dim Argument = Arguments.Select(Function(a) $"{a.Key}={a.Value}").Join("&")
         For Each Url In Urls
-            If Not Url.ContainsIgnoreCase("cdn.modrinth.com/") Then Yield Url
-            Yield $"{Url}{If(Url.Contains("?"), "&", "?")}{Argument}"
+            Yield If(Url.ContainsIgnoreCase("cdn.modrinth.com/"),
+                $"{Url}{If(Url.Contains("?"), "&", "?")}{Argument}", Url)
         Next
     End Function
     Public Enum DownloadReason

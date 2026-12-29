@@ -38,6 +38,19 @@ Public Class ResourceProject
     ''' </summary>
     Public ReadOnly Description As String
     ''' <summary>
+    ''' 描述的中文译文。
+    ''' 尚未获取到译文时为 Nothing，此时列表显示英文原文。
+    ''' </summary>
+    Public ChineseDescription As String
+    Public Event InfoUpdated(sender As Object, e As EventArgs) '信息更新事件
+    ''' <summary>
+    ''' 设置中文译文，并触发 <see cref="InfoUpdated"/> 事件。
+    ''' </summary>
+    Public Sub SetTranslation(Text As String)
+        ChineseDescription = Text
+        RunInUi(Sub() RaiseEvent InfoUpdated(Me, EventArgs.Empty))
+    End Sub
+    ''' <summary>
     ''' 来源网站的工程页面网址。确保格式一定标准。
     ''' CurseForge：https://www.curseforge.com/minecraft/mc-mods/jei
     ''' Modrinth：https://modrinth.com/mod/technical-enchant
@@ -52,7 +65,7 @@ Public Class ResourceProject
     ''' </summary>
     Public ReadOnly DownloadCount As Integer
     ''' <summary>
-    ''' 所有支持的 Mod 加载器。可能为 <see cref="ModLoaders.None"/>。
+    ''' 任意版本支持过的 Mod 加载器。可能为 <see cref="ModLoaders.None"/>。
     ''' </summary>
     Public ReadOnly ModLoaders As ModLoaders = ModLoaders.None
     ''' <summary>
@@ -75,14 +88,6 @@ Public Class ResourceProject
     ''' 若非从 Modrinth 获取则为 Nothing。
     ''' </summary>
     Public ReadOnly UnsafeGameVersions As List(Of String)
-    ''' <summary>
-    ''' 指定 MC 版本实际支持的 Mod 加载器。仅用于展示，不会被缓存。
-    ''' </summary>
-    Public LoadersOfVersion As ModLoaders = ModLoaders.None
-    ''' <summary>
-    ''' 各 MC 版本实际支持的 Mod 加载器，仅 CurseForge 有效。
-    ''' </summary>
-    Private ReadOnly LoadersPerVersion As New Dictionary(Of String, ModLoaders)
 
     '数据库信息
 
@@ -91,7 +96,7 @@ Public Class ResourceProject
     ''' <summary>
     ''' 关联的数据库条目。若为 Nothing 则没有。
     ''' </summary>
-    Private Property WikiEntry As WikiEntry
+    Public Property WikiEntry As WikiEntry
         Get
             If Not LoadedDatabase Then
                 LoadedDatabase = True
@@ -181,6 +186,8 @@ Public Class ResourceProject
                     Types = ResourceTypes.ResourcePack
                 ElseIf Website.Contains("/shaders/") Then
                     Types = ResourceTypes.Shader
+                ElseIf Website.Contains("/worlds/") Then
+                    Types = ResourceTypes.Map
                 Else
                     Types = ResourceTypes.DataPack
                 End If
@@ -198,12 +205,6 @@ Public Class ResourceProject
                 For Each File In If(Data("latestFilesIndexes"), New JArray) '这俩玩意儿包含的文件不一样，见 #3599
                     If Not McVersion.IsStandardFormat(File("gameVersion")) Then Continue For
                     Files.Add(New KeyValuePair(Of Integer, List(Of String))(File("fileId"), {File("gameVersion").ToString}.ToList))
-                    '部分早期上传的文件没有标注加载器
-                    If File("modLoader") IsNot Nothing Then
-                        Dim FileVersion As String = File("gameVersion").ToString
-                        LoadersPerVersion(FileVersion) = LoadersPerVersion.GetOrDefault(FileVersion) Or
-                            Resource.FromCurseForgeModLoaderType(File("modLoader").ToObject(Of Integer))
-                    End If
                 Next
                 CurseForgeFileIds = Files.Select(Function(f) f.Key).Distinct.ToList
                 Drops = Files.SelectMany(Function(f) f.Value).
@@ -276,6 +277,14 @@ Public Class ResourceProject
                         Case 6553 : Tags.Add("写实风")
                         Case 6554 : Tags.Add("幻想风")
                         Case 6555 : Tags.Add("原版风")
+                            '地图
+                        Case 248 : Tags.Add("冒险")
+                        Case 249 : Tags.Add("建筑")
+                        Case 250 : Tags.Add("小游戏")
+                        Case 251 : Tags.Add("跑酷")
+                        Case 252 : Tags.Add("解谜")
+                        Case 253 : Tags.Add("生存")
+                        Case 4464 : Tags.Add("需要 Mod")
                             '数据包
                         Case 6948 : Tags.Add("冒险")
                         Case 6949 : Tags.Add("幻想")
@@ -466,7 +475,7 @@ Public Class ResourceProject
     ''' <summary>
     ''' 将当前工程信息实例化为控件。
     ''' </summary>
-    Public Function ToResourceItem(ShowMcVersionDesc As Boolean, ShowLoaderDesc As Boolean) As MyVirtualizingElement(Of MyResourceItem)
+    Public Function ToResourceItem(ShowMcVersionDesc As Boolean, ShowLoaderDesc As Boolean, Optional ProjectModLoaders As ModLoaders? = Nothing) As MyVirtualizingElement(Of MyResourceItem)
         '获取版本描述
         Dim GameVersionDescription As String
         If Drops Is Nothing OrElse Not Drops.Any() Then
@@ -515,16 +524,11 @@ Public Class ResourceProject
         End If
         '获取 Mod 加载器描述
         Dim ModLoaderDescriptionFull As String, ModLoaderDescriptionPart As String
-        Dim ModLoadersForDesc = LoadersOfVersion.Flags().ToList()
+        Dim ModLoadersForDesc = If(ProjectModLoaders, ModLoaders).Flags().ToList()
         Select Case ModLoadersForDesc.Count
             Case 0
-                If ModLoadersForDesc.IsSingle Then
-                    ModLoaderDescriptionFull = "仅 " & ModLoadersForDesc.Single.ToString
-                    ModLoaderDescriptionPart = ModLoadersForDesc.Single.ToString
-                Else
-                    ModLoaderDescriptionFull = "未知"
-                    ModLoaderDescriptionPart = ""
-                End If
+                ModLoaderDescriptionFull = "未知"
+                ModLoaderDescriptionPart = ""
             Case 1
                 ModLoaderDescriptionFull = "仅 " & ModLoadersForDesc.Single.ToString
                 ModLoaderDescriptionPart = ModLoadersForDesc.Single.ToString
@@ -553,7 +557,9 @@ Public Class ResourceProject
                 NewItem.SubTitle = Titles.SubTitle
             End If
             NewItem.Tags = Tags
-            NewItem.Description = Description.ReplaceLineEndings("")
+            '注册事件
+            WeakEventManager(Of ResourceProject, EventArgs).AddHandler(Me, NameOf(InfoUpdated), AddressOf NewItem.UpdateInfo)
+            NewItem.Description = If(ChineseDescription, Description)?.ReplaceLineEndings("")
             '下边栏
             If Not ShowMcVersionDesc AndAlso Not ShowLoaderDesc Then
                 '全部隐藏
@@ -579,35 +585,6 @@ Public Class ResourceProject
                 If(DownloadCount > 100000, Math.Floor(DownloadCount / 10000) & " 万", DownloadCount))
             Return NewItem
         End Function) With {.Height = 64}
-    End Function
-    Public Shared Sub ApplyLoadersOfVersion(Projects As IEnumerable(Of ResourceProject), GameVersion As String)
-        If String.IsNullOrEmpty(GameVersion) Then Return
-        For Each Project In Projects
-            If Project.Platform = ResourcePlatforms.CurseForge Then Project.LoadersOfVersion = Project.GetCurseForgeLoadersForVersion(GameVersion)
-        Next
-        Dim ModrinthProjects = Projects.Where(Function(p) p.Platform = ResourcePlatforms.Modrinth).ToList
-        If Not ModrinthProjects.Any() Then Return
-        Try
-            Dim Versions As JArray = DlModRequest($"https://api.modrinth.com/v2/versions?project_ids=[""{ModrinthProjects.Select(Function(p) p.Id).Join(""",""")}""]&game_versions=[""{GameVersion}""]&include_changelog=false")
-            For Each Version As JObject In Versions
-                Dim Project = ModrinthProjects.FirstOrDefault(Function(p) p.Id = Version("project_id").ToString)
-                If Project Is Nothing Then Continue For
-                For Each RawLoader In Version("loaders")
-                    For Each Loader In EnumUtils.GetAllFlags(Of ModLoaders)()
-                        If RawLoader.ToString.Lower = Loader.ToString.Lower Then Project.LoadersOfVersion = Project.LoadersOfVersion Or Loader
-                    Next
-                Next
-            Next
-        Catch ex As Exception
-            Logger.Warn(ex, $"获取工程在 {GameVersion} 下支持的加载器失败")
-        End Try
-        For Each Project In ModrinthProjects '没有标注加载器时，退回未筛选的加载器
-            If Project.LoadersOfVersion = ModLoaders.None Then Project.LoadersOfVersion = Project.ModLoaders
-        Next
-    End Sub
-    Private Function GetCurseForgeLoadersForVersion(GameVersion As String) As ModLoaders
-        Dim Result = LoadersPerVersion.GetOrDefault(GameVersion)
-        Return If(Result = ModLoaders.None, ModLoaders, Result)
     End Function
     Public Sub ApplyLogoToMyImage(Img As MyImage)
         If String.IsNullOrEmpty(LogoUrl) Then
