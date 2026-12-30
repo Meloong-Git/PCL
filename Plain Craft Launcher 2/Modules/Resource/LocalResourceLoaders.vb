@@ -228,14 +228,24 @@ Public Module LocalResourceLoaders
                 For Each Project In CurseForgeRaw
                     Dim ProjectId = Project("id").ToString
                     Dim Hash As UInteger = Project("file")("fileFingerprint")
+                    Dim RemoteFile = ResourceVersion.FromPlatformJson(Project("file"), ResourceTypes.Mod)
+                    Dim FileHashes As New Dictionary(Of Integer, String)
+                    For Each Item In RemoteFile.RawHashes
+                        FileHashes(Item("algo").ToObject(Of Integer)) = Item("value")?.ToString()
+                    Next
                     For Each Entry In Mods
                         If Entry.CurseForgeHash <> Hash Then Continue For
+                        'CF 资源二次校验（#9656）
+                        If FileHashes.ContainsKey(1) Then
+                            If Not String.Equals(Entry.ModrinthHash, FileHashes(1), StringComparison.OrdinalIgnoreCase) Then Continue For
+                        ElseIf FileHashes.ContainsKey(2) Then
+                            If Not String.Equals(CryptographyUtils.ComputeFileHash(Entry.File.FullName, CryptographyUtils.HashMethod.Md5), FileHashes(2), StringComparison.OrdinalIgnoreCase) Then Continue For
+                        End If
                         If ResourceProject.Cache.ContainsKey(ProjectId) AndAlso Entry.Project Is Nothing Then Entry.Project = ResourceProject.Cache(ProjectId) '读取已加载的缓存，加快结果出现速度
                         ProjectIdToLocalFiles.AddIntoValueCollection(ProjectId, Entry)
                         '记录对应的 ProjectVersion
-                        Dim File = ResourceVersion.FromPlatformJson(Project("file"), ResourceTypes.Mod)
-                        CurseForgeLoaders(Entry) = File.ModLoaders
-                        If Entry.ProjectVersion Is Nothing OrElse Entry.ProjectVersion.ReleaseDate < File.ReleaseDate Then Entry.ProjectVersion = File
+                        CurseForgeLoaders(Entry) = RemoteFile.ModLoaders
+                        If Entry.ProjectVersion Is Nothing OrElse Entry.ProjectVersion.ReleaseDate < RemoteFile.ReleaseDate Then Entry.ProjectVersion = RemoteFile
                     Next
                 Next
                 If Loader.IsCanceledWithThread(CurrentTaskThread) Then Return
