@@ -1153,12 +1153,11 @@ Public Module ModBase
         End Using
     End Function
 
-    Private ReadOnly UiThreadId As Integer = Thread.CurrentThread.ManagedThreadId
     ''' <summary>
     ''' 当前线程是否为主线程。
     ''' </summary>
     Public Function RunInUi() As Boolean
-        Return Thread.CurrentThread.ManagedThreadId = UiThreadId
+        Return Application.Current.Dispatcher.CheckAccess()
     End Function
 
     ''' <summary>
