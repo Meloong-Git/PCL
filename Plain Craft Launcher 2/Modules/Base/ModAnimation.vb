@@ -368,7 +368,7 @@ Public Module ModAnimation
     ''' </summary>
     ''' <param name="Obj">动画的对象。</param>
     ''' <param name="Prop">动画的依赖属性。</param>
-    ''' <param name="Value">颜色改变的值。以RGB加减法进行计算。不用担心超额。</param>
+    ''' <param name="Value">相对于当前颜色的 ARGB 差值。过渡时按不透明度加权。</param>
     ''' <param name="Time">动画长度（毫秒）。</param>
     ''' <param name="Delay">动画延迟执行的时间（毫秒）。</param>
     ''' <param name="Ease">插值器类型。</param>
@@ -376,7 +376,7 @@ Public Module ModAnimation
     ''' <returns></returns>
     ''' <remarks></remarks>
     Public Function AaColor(Obj As FrameworkElement, Prop As DependencyProperty, Value As MyColor, Optional Time As Integer = 400, Optional Delay As Integer = 0, Optional Ease As AniEase = Nothing, Optional After As Boolean = False) As AniData
-        Return New AniData With {.TypeMain = AniType.Color, .TimeTotal = Time, .Ease = If(Ease, New AniEaseLinear), .Obj = {Obj, Prop, ""}, .Value = Value, .IsAfter = After, .TimeFinished = -Delay, .ValueLast = New MyColor(0, 0, 0, 0)}
+        Return CreateColorAnimation(Obj, Prop, Value, Nothing, Time, Delay, Ease, After)
     End Function
     ''' <summary>
     ''' 改变颜色属性为一个资源的动画。
@@ -391,7 +391,18 @@ Public Module ModAnimation
     ''' <returns></returns>
     ''' <remarks></remarks>
     Public Function AaColor(Obj As FrameworkElement, Prop As DependencyProperty, Res As String, Optional Time As Integer = 400, Optional Delay As Integer = 0, Optional Ease As AniEase = Nothing, Optional After As Boolean = False) As AniData
-        Return New AniData With {.TypeMain = AniType.Color, .TimeTotal = Time, .Ease = If(Ease, New AniEaseLinear), .Obj = {Obj, Prop, Res}, .Value = New MyColor(Application.Current.FindResource(Res)) - New MyColor(Obj.GetValue(Prop)), .IsAfter = After, .TimeFinished = -Delay, .ValueLast = New MyColor(0, 0, 0, 0)}
+        Return CreateColorAnimation(Obj, Prop, Nothing, Res, Time, Delay, Ease, After)
+    End Function
+    Private Function CreateColorAnimation(Obj As FrameworkElement, Prop As DependencyProperty, Delta As MyColor, Res As String, Time As Integer, Delay As Integer, Ease As AniEase, After As Boolean) As AniData
+        Dim Current = Obj.GetValue(Prop)
+        Dim StartColor = New MyColor(Current)
+        '差值调用使用的是原始颜色，先还原目标色，再计入画刷的不透明度
+        Dim Target = If(Res Is Nothing, Nothing, Obj.FindResource(Res))
+        Dim EndColor = If(Res Is Nothing, StartColor + Delta, New MyColor(Target))
+        If TypeOf Current Is SolidColorBrush Then StartColor.A *= DirectCast(Current, SolidColorBrush).Opacity
+        If TypeOf Target Is SolidColorBrush Then EndColor.A *= DirectCast(Target, SolidColorBrush).Opacity
+        Return New AniData With {.TypeMain = AniType.Color, .TimeTotal = Time, .Ease = If(Ease, New AniEaseLinear),
+                                 .Obj = {Obj, Prop, If(Res, "")}, .Value = {StartColor, EndColor}, .IsAfter = After, .TimeFinished = -Delay}
     End Function
 
     'Scale
@@ -996,13 +1007,27 @@ NextAni:
                     End If
 
                 Case AniType.Color
-                    '利用 Last 记录了余下的小数值
-                    Dim Delta As MyColor = MyColor.Lerp(New MyColor(0, 0, 0, 0), Ani.Value, Ani.Ease.GetDelta(Ani.TimeFinished / Ani.TimeTotal, Ani.TimePercent)) + Ani.ValueLast
+                    Dim Colors = DirectCast(Ani.Value, MyColor())
+                    Dim StartColor = Colors(0), EndColor = Colors(1)
+                    If StartColor = EndColor Then Exit Select
+                    '按预乘 Alpha 插值，避免半透明深色与不透明浅色之间的过渡闪黑
+                    Dim Progress = Ani.Ease.GetValue(Ani.TimeFinished / Ani.TimeTotal)
+                    Dim Alpha = MathUtils.Lerp(StartColor.A, EndColor.A, Progress)
+                    Dim Weight = If(Alpha > 0, EndColor.A * Progress / Alpha, Progress)
+                    Dim Result = Color.FromArgb(MyColor.ClampToByte(Alpha),
+                                                MyColor.ClampToByte(MathUtils.Lerp(StartColor.R, EndColor.R, Weight)),
+                                                MyColor.ClampToByte(MathUtils.Lerp(StartColor.G, EndColor.G, Weight)),
+                                                MyColor.ClampToByte(MathUtils.Lerp(StartColor.B, EndColor.B, Weight)))
                     Dim Obj As FrameworkElement = Ani.Obj(0)
                     Dim Prop As DependencyProperty = Ani.Obj(1)
-                    Dim NewColor As MyColor = New MyColor(Obj.GetValue(Prop)) + Delta
-                    Obj.SetValue(Prop, If(Prop.PropertyType.Name = "Color", CType(NewColor, Color), CType(NewColor, SolidColorBrush)))
-                    Ani.ValueLast = NewColor - New MyColor(Obj.GetValue(Prop))
+                    If Prop.PropertyType Is GetType(Color) Then
+                        Obj.SetValue(Prop, Result)
+                    ElseIf Ani.ValueLast Is Nothing Then
+                        Ani.ValueLast = New SolidColorBrush(Result)
+                        Obj.SetValue(Prop, Ani.ValueLast)
+                    Else
+                        DirectCast(Ani.ValueLast, SolidColorBrush).Color = Result
+                    End If
 
                 Case AniType.Scale
                     Dim Obj As FrameworkElement = Ani.Obj

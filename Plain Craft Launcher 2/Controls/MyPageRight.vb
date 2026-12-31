@@ -465,6 +465,8 @@ Public Class MyPageRight
     ''' 禁用页面切换动画的控件列表。
     ''' </summary>
     Public DisabledPageAnimControls As New List(Of FrameworkElement)
+    '页面切换时，容器内的控件一起播放动画
+    Friend ReadOnly PageAnimGroups As New List(Of FrameworkElement)
     ''' <summary>
     ''' 遍历获取所有需要生成动画的控件。
     ''' </summary>
@@ -475,7 +477,7 @@ Public Class MyPageRight
     End Function
     Private Sub _GetAllAnimControls(Element As FrameworkElement, ByRef AllControls As List(Of FrameworkElement), IgnoreInvisibility As Boolean)
         If Not IgnoreInvisibility AndAlso Element.Visibility = Visibility.Collapsed Then Return
-        If TypeOf Element Is MyCard OrElse TypeOf Element Is MyHint OrElse TypeOf Element Is MyExtraTextButton OrElse TypeOf Element Is TextBlock OrElse TypeOf Element Is MyTextButton Then
+        If TypeOf Element Is MyCard OrElse TypeOf Element Is MyHint OrElse TypeOf Element Is MyExtraTextButton OrElse TypeOf Element Is TextBlock OrElse TypeOf Element Is MyTextButton OrElse PageAnimGroups.Contains(Element) Then
             AllControls.Add(Element)
         ElseIf TypeOf Element Is ContentControl Then
             Dim Content = CType(Element, ContentControl).Content

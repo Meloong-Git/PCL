@@ -29,7 +29,7 @@ Public Class LocalResourceFile
     ''' </summary>
     Public ReadOnly Property EnabledName As String
         Get
-            Return File.Name.Replace(".disabled", "").Replace(".old", "")
+            Return If({".disabled", ".old"}.Contains(File.Extension.Lower), PathUtils.GetFileNameWithoutExtension(File.Name), File.Name)
         End Get
     End Property
     ''' <summary>
@@ -40,6 +40,23 @@ Public Class LocalResourceFile
             Return $"{File.DirectoryName}\{EnabledName}"
         End Get
     End Property
+    Public Function SetEnabled(Enable As Boolean) As LocalResourceFile
+        If IsEnabled = Enable Then Return Me
+        Dim NewPath = If(Enable, EnabledFullName, PathUtils.RemoveExtendedPrefix(File.FullName) & If(FileUtils.Exists(File.FullName & ".old"), ".old", ".disabled"))
+        If FileUtils.Exists(NewPath) Then
+            If Not FileUtils.Exists(File.FullName) Then
+                Logger.Warn("Mod 的状态已被切换")
+                Return Nothing
+            End If
+            If CryptographyUtils.ComputeFileHash(File.FullName) <> CryptographyUtils.ComputeFileHash(NewPath) Then
+                Throw New InvalidOperationException($"目前同时存在启用和禁用的两个 Mod 文件：{vbCrLf} - {PathUtils.GetLastPart(NewPath)}{vbCrLf} - {File.Name}{vbCrLf}{vbCrLf}注意，这两个文件的内容并不相同。{vbCrLf}在手动删除或重命名其中一个文件后，才能继续操作。")
+            End If
+        End If
+        FileUtils.Move(File.FullName, NewPath)
+        Dim Result As New LocalResourceFile(NewPath) With {._ModrinthHash = _ModrinthHash, ._CurseForgeHash = _CurseForgeHash}
+        Result.FromJson(ToJson())
+        Return Result
+    End Function
 
 #End Region
 
@@ -126,6 +143,10 @@ Public Class LocalResourceFile
     ''' 本地文件对应的联网文件信息。
     ''' </summary>
     Public ProjectVersion As ResourceVersion
+    Public ModrinthId As String
+    Public CurseForgeId As String
+    '两平台可能识别出同一文件，ProjectVersion 取较新者，另存 Modrinth 指定的前置版本
+    Public RequiredVersions As New Dictionary(Of String, String)
 
     ''' <summary>
     ''' 该 Mod 对应的联网最新版本。
@@ -156,6 +177,9 @@ Public Class LocalResourceFile
     Public Function ToJson() As JObject
         Dim Json As New JObject
         If Project IsNot Nothing Then Json.Add("Project", Project.ToJson())
+        Json.Add("ModrinthId", ModrinthId)
+        Json.Add("CurseForgeId", CurseForgeId)
+        Json.Add("RequiredVersions", JObject.FromObject(RequiredVersions))
         Json.Add("ChangelogUrls", New JArray(ChangelogUrls))
         Json.Add("OnlineDataLoaded", OnlineDataLoaded)
         If ProjectVersion IsNot Nothing Then Json.Add("Version", ProjectVersion.ToCacheJson())
@@ -167,6 +191,9 @@ Public Class LocalResourceFile
     ''' </summary>
     Public Sub FromJson(Json As JObject)
         OnlineDataLoaded = Json("OnlineDataLoaded")
+        ModrinthId = Json("ModrinthId")
+        CurseForgeId = Json("CurseForgeId")
+        If Json.ContainsKey("RequiredVersions") Then RequiredVersions = Json("RequiredVersions").ToObject(Of Dictionary(Of String, String))
         If Json.ContainsKey("Project") Then Project = New ResourceProject(Json("Project"))
         If Json.ContainsKey("ChangelogUrls") Then ChangelogUrls = Json("ChangelogUrls").ToObject(Of List(Of String))
         If Json.ContainsKey("Version") Then ProjectVersion = ResourceVersion.FromCacheJson(Json("Version"))
@@ -178,63 +205,66 @@ Public Class LocalResourceFile
     ''' </summary>
     Public ReadOnly Property HasUpdate As Boolean
         Get
-            Return Not Settings.Get(Of Boolean)("UiHiddenFunctionModUpdate") AndAlso Not Settings.Get(Of Boolean)("VersionAdvanceDisableModUpdate", Instance:=PageInstanceLeft.Instance) AndAlso UpdateFile IsNot Nothing
+            Return HasUpdateFor(PageInstanceLeft.Instance)
         End Get
     End Property
+    Public Function HasUpdateFor(Instance As McInstance) As Boolean
+        Return UpdateFile IsNot Nothing AndAlso Not Settings.Get(Of Boolean)("UiHiddenFunctionModUpdate") AndAlso Not Settings.Get(Of Boolean)("VersionAdvanceDisableModUpdate", Instance:=Instance)
+    End Function
 
     ''' <summary>
     ''' 获取用于 CurseForge 信息获取的 Hash 值（MurmurHash2）。
     ''' </summary>
     Public ReadOnly Property CurseForgeHash As UInteger
         Get
-            If _CurseForgeHash Is Nothing Then
-                '读取缓存
-                Dim CacheKey As String = $"{EnabledFullName}-{File.LastWriteTime.ToLongTimeString}-{File.Length}-C".GetStableHashCode()
-                Dim Cached As String = ReadIni(PathTemp & "Cache\ModHash.ini", CacheKey)
-                If Cached <> "" AndAlso Cached.RegexCheck("^\d+$") Then '#5062
-                    _CurseForgeHash = Cached
-                    Return _CurseForgeHash
-                End If
-                '读取文件
-                Dim data As New List(Of Byte)
-                For Each b As Byte In FileUtils.ReadAsBytes(File.FullName)
-                    If b = 9 OrElse b = 10 OrElse b = 13 OrElse b = 32 Then Continue For
-                    data.Add(b)
-                Next
-                '计算 MurmurHash2
-                Dim length As Integer = data.Count
-                Dim h As UInteger = 1 Xor length '1 是种子
-                Dim i As Integer
-                For i = 0 To length - 4 Step 4
-                    Dim k As UInteger = data(i) Or CUInt(data(i + 1)) << 8 Or CUInt(data(i + 2)) << 16 Or CUInt(data(i + 3)) << 24
-                    k = (k * &H5BD1E995L) And &HFFFFFFFFL
-                    k = k Xor (k >> 24)
-                    k = (k * &H5BD1E995L) And &HFFFFFFFFL
-                    h = (h * &H5BD1E995L) And &HFFFFFFFFL
-                    h = h Xor k
-                Next
-                Select Case length - i
-                    Case 3
-                        h = h Xor (data(i) Or CUInt(data(i + 1)) << 8)
-                        h = h Xor (CUInt(data(i + 2)) << 16)
-                        h = (h * &H5BD1E995L) And &HFFFFFFFFL
-                    Case 2
-                        h = h Xor (data(i) Or CUInt(data(i + 1)) << 8)
-                        h = (h * &H5BD1E995L) And &HFFFFFFFFL
-                    Case 1
-                        h = h Xor data(i)
-                        h = (h * &H5BD1E995L) And &HFFFFFFFFL
-                End Select
-                h = h Xor (h >> 13)
-                h = (h * &H5BD1E995L) And &HFFFFFFFFL
-                h = h Xor (h >> 15)
-                _CurseForgeHash = h
-                '写入缓存
-                WriteIni(PathTemp & "Cache\ModHash.ini", CacheKey, h.ToString)
-            End If
-            Return _CurseForgeHash
+            Return GetCurseForgeHash(Nothing)
         End Get
     End Property
+    Friend Function GetCurseForgeHash(NewHashes As Dictionary(Of String, String)) As UInteger
+        If _CurseForgeHash.HasValue Then Return _CurseForgeHash
+        Dim CacheKey As String = $"{EnabledFullName}-{File.LastWriteTimeUtc.Ticks}-{File.Length}-C".GetStableHashCode()
+        Dim Cached = ReadIni(PathTemp & "Cache\ModHash.ini", CacheKey)
+        If Cached <> "" AndAlso Cached.RegexCheck("^\d+$") Then '#5062
+            _CurseForgeHash = Cached
+            Return _CurseForgeHash
+        End If
+        '读取文件
+        Dim data As New List(Of Byte)
+        For Each b As Byte In FileUtils.ReadAsBytes(File.FullName)
+            If b = 9 OrElse b = 10 OrElse b = 13 OrElse b = 32 Then Continue For
+            data.Add(b)
+        Next
+        '计算 MurmurHash2
+        Dim length As Integer = data.Count
+        Dim h As UInteger = 1 Xor length '1 是种子
+        Dim i As Integer
+        For i = 0 To length - 4 Step 4
+            Dim k As UInteger = data(i) Or CUInt(data(i + 1)) << 8 Or CUInt(data(i + 2)) << 16 Or CUInt(data(i + 3)) << 24
+            k = (k * &H5BD1E995L) And &HFFFFFFFFL
+            k = k Xor (k >> 24)
+            k = (k * &H5BD1E995L) And &HFFFFFFFFL
+            h = (h * &H5BD1E995L) And &HFFFFFFFFL
+            h = h Xor k
+        Next
+        Select Case length - i
+            Case 3
+                h = h Xor (data(i) Or CUInt(data(i + 1)) << 8)
+                h = h Xor (CUInt(data(i + 2)) << 16)
+                h = (h * &H5BD1E995L) And &HFFFFFFFFL
+            Case 2
+                h = h Xor (data(i) Or CUInt(data(i + 1)) << 8)
+                h = (h * &H5BD1E995L) And &HFFFFFFFFL
+            Case 1
+                h = h Xor data(i)
+                h = (h * &H5BD1E995L) And &HFFFFFFFFL
+        End Select
+        h = h Xor (h >> 13)
+        h = (h * &H5BD1E995L) And &HFFFFFFFFL
+        h = h Xor (h >> 15)
+        _CurseForgeHash = h
+        If NewHashes Is Nothing Then WriteIni(PathTemp & "Cache\ModHash.ini", CacheKey, h.ToString) Else NewHashes(CacheKey) = h.ToString
+        Return h
+    End Function
     Private _CurseForgeHash As UInteger?
 
     ''' <summary>
@@ -242,22 +272,21 @@ Public Class LocalResourceFile
     ''' </summary>
     Public ReadOnly Property ModrinthHash As String
         Get
-            If _ModrinthHash Is Nothing Then
-                '读取缓存
-                Dim CacheKey As String = $"{EnabledFullName}-{File.LastWriteTime.ToLongTimeString}-{File.Length}-M".GetStableHashCode()
-                Dim Cached As String = ReadIni(PathTemp & "Cache\ModHash.ini", CacheKey)
-                If Cached <> "" Then
-                    _ModrinthHash = Cached
-                    Return _ModrinthHash
-                End If
-                '计算 SHA1
-                _ModrinthHash = CryptographyUtils.ComputeFileHash(File.FullName, CryptographyUtils.HashMethod.Sha1)
-                '写入缓存
-                WriteIni(PathTemp & "Cache\ModHash.ini", CacheKey, _ModrinthHash)
-            End If
-            Return _ModrinthHash
+            Return GetModrinthHash(Nothing)
         End Get
     End Property
+    Friend Function GetModrinthHash(NewHashes As Dictionary(Of String, String)) As String
+        If _ModrinthHash IsNot Nothing Then Return _ModrinthHash
+        Dim CacheKey As String = $"{EnabledFullName}-{File.LastWriteTimeUtc.Ticks}-{File.Length}-M".GetStableHashCode()
+        Dim Cached = ReadIni(PathTemp & "Cache\ModHash.ini", CacheKey)
+        If Cached <> "" Then
+            _ModrinthHash = Cached
+            Return Cached
+        End If
+        _ModrinthHash = CryptographyUtils.ComputeFileHash(File.FullName, CryptographyUtils.HashMethod.Sha1)
+        If NewHashes Is Nothing Then WriteIni(PathTemp & "Cache\ModHash.ini", CacheKey, _ModrinthHash) Else NewHashes(CacheKey) = _ModrinthHash
+        Return _ModrinthHash
+    End Function
     Private _ModrinthHash As String
 
 #End Region

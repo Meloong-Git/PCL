@@ -131,46 +131,30 @@
             <local:MyCard Margin="0,0,0,15" Title="赞助者">
                 <StackPanel Margin="25,40,19,20">
                     <TextBlock HorizontalAlignment="Left" Text="以下是近期的高级赞助者们！感谢大家对 PCL 的支持！！！" Margin="0,0,25,5.5" TextTrimming="None" TextWrapping="WrapWithOverflow" />
-                    <WrapPanel Margin="0,0,0,10">                        <TextBlock Margin="0,1.5,6,0" Text="陌" />
-                        <TextBlock Margin="0,1.5,6,0" Text="cc" />
+                    <WrapPanel Margin="0,0,0,10">                        <TextBlock Margin="0,1.5,6,0" Text="6" />
                         <TextBlock Margin="0,1.5,6,0" Text="影" />
+                        <TextBlock Margin="0,1.5,6,0" Text="繁" />
                         <TextBlock Margin="0,1.5,6,0" Text="妖" />
                         <TextBlock Margin="0,1.5,6,0" Text="荣" />
                         <TextBlock Margin="0,1.5,6,0" Text="zx" />
-                        <TextBlock Margin="0,1.5,6,0" Text="73" />
+                        <TextBlock Margin="0,1.5,6,0" Text="白" />
+                        <TextBlock Margin="0,1.5,6,0" Text="依" />
                         <TextBlock Margin="0,1.5,6,0" Text="缘." />
+                        <TextBlock Margin="0,1.5,6,0" Text="lm" />
+                        <TextBlock Margin="0,1.5,6,0" Text="od" />
                         <TextBlock Margin="0,1.5,6,0" Text="Jto" />
-                        <TextBlock Margin="0,1.5,6,0" Text="zzy" />
-                        <TextBlock Margin="0,1.5,6,0" Text="czx" />
-                        <TextBlock Margin="0,1.5,6,0" Text="……" />
-                        <TextBlock Margin="0,1.5,6,0" Text="lyrz" />
-                        <TextBlock Margin="0,1.5,6,0" Text="FCL" />
-                        <TextBlock Margin="0,1.5,6,0" Text="米u" />
-                        <TextBlock Margin="0,1.5,6,0" Text="207" />
-                        <TextBlock Margin="0,1.5,6,0" Text="cha" />
+                        <TextBlock Margin="0,1.5,6,0" Text="伴-" />
+                        <TextBlock Margin="0,1.5,6,0" Text="star" />
+                        <TextBlock Margin="0,1.5,6,0" Text="666" />
                         <TextBlock Margin="0,1.5,6,0" Text="PCL" />
                         <TextBlock Margin="0,1.5,6,0" Text="xrta" />
-                        <TextBlock Margin="0,1.5,6,0" Text="幕若" />
-                        <TextBlock Margin="0,1.5,6,0" Text="小凯" />
-                        <TextBlock Margin="0,1.5,6,0" Text="白金" />
-                        <TextBlock Margin="0,1.5,6,0" Text="汤圆" />
-                        <TextBlock Margin="0,1.5,6,0" Text="长弭" />
-                        <TextBlock Margin="0,1.5,6,0" Text="雨伞" />
-                        <TextBlock Margin="0,1.5,6,0" Text="屿星" />
-                        <TextBlock Margin="0,1.5,6,0" Text="情尘" />
-                        <TextBlock Margin="0,1.5,6,0" Text="凌乱" />
-                        <TextBlock Margin="0,1.5,6,0" Text="哑舍" />
-                        <TextBlock Margin="0,1.5,6,0" Text="白桦" />
-                        <TextBlock Margin="0,1.5,6,0" Text="兔子" />
-                        <TextBlock Margin="0,1.5,6,0" Text="舟白" />
-                        <TextBlock Margin="0,1.5,6,0" Text="山茶" />
-                        <TextBlock Margin="0,1.5,6,0" Text="小漠" />
-                        <TextBlock Margin="0,1.5,6,0" Text="冶安" />
-                        <TextBlock Margin="0,1.5,6,0" Text="黄苓" />
+                        <TextBlock Margin="0,1.5,6,0" Text="han" />
                         <TextBlock Margin="0,1.5,6,0" Text="無名" />
+                        <TextBlock Margin="0,1.5,6,0" Text="尹依" />
                         <TextBlock Margin="0,1.5,6,0" Text="千苏" />
                         <TextBlock Margin="0,1.5,6,0" Text="舰长" />
                         <TextBlock Margin="0,1.5,6,0" Text="山羊" />
+                        <TextBlock Margin="0,1.5,6,0" Text="锦润" />
                         <TextBlock Margin="0,1.5,6,0" Text="Erva" />
                         <TextBlock Margin="0,1.5,6,0" Text="兰博" />
                         <TextBlock Margin="0,1.5,6,0" Text="素晨" />
@@ -178,123 +162,62 @@
                         <TextBlock Margin="0,1.5,6,0" Text="如云" />
                         <TextBlock Margin="0,1.5,6,0" Text="初雨" />
                         <TextBlock Margin="0,1.5,6,0" Text="小白" />
-                        <TextBlock Margin="0,1.5,6,0" Text="qwp" />
+                        <TextBlock Margin="0,1.5,6,0" Text="什仙" />
+                        <TextBlock Margin="0,1.5,6,0" Text="孟秋" />
+                        <TextBlock Margin="0,1.5,6,0" Text="雪恃" />
+                        <TextBlock Margin="0,1.5,6,0" Text="上仙" />
+                        <TextBlock Margin="0,1.5,6,0" Text="陌玉" />
+                        <TextBlock Margin="0,1.5,6,0" Text="陆离" />
                         <TextBlock Margin="0,1.5,6,0" Text="eine" />
                         <TextBlock Margin="0,1.5,6,0" Text="轨迹." />
-                        <TextBlock Margin="0,1.5,6,0" Text="ENKI" />
-                        <TextBlock Margin="0,1.5,6,0" Text="sarth" />
-                        <TextBlock Margin="0,1.5,6,0" Text="emm" />
                         <TextBlock Margin="0,1.5,6,0" Text="1ight" />
-                        <TextBlock Margin="0,1.5,6,0" Text="QWQ" />
                         <TextBlock Margin="0,1.5,6,0" Text="pqbd" />
-                        <TextBlock Margin="0,1.5,6,0" Text="wang" />
-                        <TextBlock Margin="0,1.5,6,0" Text="LOGIC" />
+                        <TextBlock Margin="0,1.5,6,0" Text="Szher" />
                         <TextBlock Margin="0,1.5,6,0" Text="Carlos" />
-                        <TextBlock Margin="0,1.5,6,0" Text="冷亦难" />
-                        <TextBlock Margin="0,1.5,6,0" Text="小王子" />
-                        <TextBlock Margin="0,1.5,6,0" Text="无语的" />
-                        <TextBlock Margin="0,1.5,6,0" Text="连榄枝" />
-                        <TextBlock Margin="0,1.5,6,0" Text="羽阡寒" />
-                        <TextBlock Margin="0,1.5,6,0" Text="夏自繁" />
-                        <TextBlock Margin="0,1.5,6,0" Text="不见君" />
-                        <TextBlock Margin="0,1.5,6,0" Text="晚汀晨" />
-                        <TextBlock Margin="0,1.5,6,0" Text="望明月" />
-                        <TextBlock Margin="0,1.5,6,0" Text="长歌行" />
-                        <TextBlock Margin="0,1.5,6,0" Text="Karoly" />
-                        <TextBlock Margin="0,1.5,6,0" Text="。。。" />
-                        <TextBlock Margin="0,1.5,6,0" Text="开心果" />
+                        <TextBlock Margin="0,1.5,6,0" Text="musui" />
                         <TextBlock Margin="0,1.5,6,0" Text="谭芦苇" />
                         <TextBlock Margin="0,1.5,6,0" Text="午時夢" />
                         <TextBlock Margin="0,1.5,6,0" Text="苏里木" />
                         <TextBlock Margin="0,1.5,6,0" Text="灰嘉沦" />
-                        <TextBlock Margin="0,1.5,6,0" Text="qinme" />
+                        <TextBlock Margin="0,1.5,6,0" Text="梦渊缘" />
                         <TextBlock Margin="0,1.5,6,0" Text="loneGi" />
-                        <TextBlock Margin="0,1.5,6,0" Text="shajun" />
                         <TextBlock Margin="0,1.5,6,0" Text="lozo96" />
                         <TextBlock Margin="0,1.5,6,0" Text="梦乐VZ" />
                         <TextBlock Margin="0,1.5,6,0" Text="DRSEN" />
-                        <TextBlock Margin="0,1.5,6,0" Text="114514" />
-                        <TextBlock Margin="0,1.5,6,0" Text="scfylsqr" />
-                        <TextBlock Margin="0,1.5,6,0" Text="crdtz16" />
-                        <TextBlock Margin="0,1.5,6,0" Text="MC_AN" />
-                        <TextBlock Margin="0,1.5,6,0" Text="小行666" />
-                        <TextBlock Margin="0,1.5,6,0" Text="kkmnsk" />
-                        <TextBlock Margin="0,1.5,6,0" Text="DXQwQ" />
+                        <TextBlock Margin="0,1.5,6,0" Text="弗洛洛d" />
                         <TextBlock Margin="0,1.5,6,0" Text="PCL牛逼" />
-                        <TextBlock Margin="0,1.5,6,0" Text="phillyfei" />
-                        <TextBlock Margin="0,1.5,6,0" Text="萌新awa" />
-                        <TextBlock Margin="0,1.5,6,0" Text="水浒浪浪" />
-                        <TextBlock Margin="0,1.5,6,0" Text="塔芙努特" />
-                        <TextBlock Margin="0,1.5,6,0" Text="Yoethan" />
-                        <TextBlock Margin="0,1.5,6,0" Text="半片时光" />
-                        <TextBlock Margin="0,1.5,6,0" Text="黑山浪客" />
-                        <TextBlock Margin="0,1.5,6,0" Text="阿呗大叔" />
-                        <TextBlock Margin="0,1.5,6,0" Text="沁心墨染" />
-                        <TextBlock Margin="0,1.5,6,0" Text="星夜见林" />
-                        <TextBlock Margin="0,1.5,6,0" Text="挨打布李" />
-                        <TextBlock Margin="0,1.5,6,0" Text="云墨轮华" />
-                        <TextBlock Margin="0,1.5,6,0" Text="チカゼプ" />
-                        <TextBlock Margin="0,1.5,6,0" Text="穆雷于清" />
-                        <TextBlock Margin="0,1.5,6,0" Text="花开富贵" />
-                        <TextBlock Margin="0,1.5,6,0" Text="无名无姓" />
-                        <TextBlock Margin="0,1.5,6,0" Text="融化的冰" />
-                        <TextBlock Margin="0,1.5,6,0" Text="龙井猹鵺" />
-                        <TextBlock Margin="0,1.5,6,0" Text="蓝楹紫藤" />
+                        <TextBlock Margin="0,1.5,6,0" Text="MicoNe" />
                         <TextBlock Margin="0,1.5,6,0" Text="二维生物" />
+                        <TextBlock Margin="0,1.5,6,0" Text="外御泥坊" />
                         <TextBlock Margin="0,1.5,6,0" Text="泽云熙海" />
                         <TextBlock Margin="0,1.5,6,0" Text="一方山海" />
                         <TextBlock Margin="0,1.5,6,0" Text="黄泉路苦" />
                         <TextBlock Margin="0,1.5,6,0" Text="再无涅槃" />
-                        <TextBlock Margin="0,1.5,6,0" Text="大魔王hz" />
+                        <TextBlock Margin="0,1.5,6,0" Text="好好学习" />
+                        <TextBlock Margin="0,1.5,6,0" Text="香煎虾球" />
+                        <TextBlock Margin="0,1.5,6,0" Text="桐木谷树" />
+                        <TextBlock Margin="0,1.5,6,0" Text="耳朵主播" />
+                        <TextBlock Margin="0,1.5,6,0" Text="灯火阑珊" />
                         <TextBlock Margin="0,1.5,6,0" Text="The next" />
-                        <TextBlock Margin="0,1.5,6,0" Text="AukRuse" />
+                        <TextBlock Margin="0,1.5,6,0" Text="abandon" />
                         <TextBlock Margin="0,1.5,6,0" Text="枣伊吕波_" />
-                        <TextBlock Margin="0,1.5,6,0" Text="chen_can" />
-                        <TextBlock Margin="0,1.5,6,0" Text="GastroPill" />
                         <TextBlock Margin="0,1.5,6,0" Text="Duang CJ" />
                         <TextBlock Margin="0,1.5,6,0" Text="D·the_dog" />
-                        <TextBlock Margin="0,1.5,6,0" Text="阿木克拉斯" />
-                        <TextBlock Margin="0,1.5,6,0" Text="呀吼吼吼吼" />
-                        <TextBlock Margin="0,1.5,6,0" Text="無音的絕唱" />
-                        <TextBlock Margin="0,1.5,6,0" Text="藿香正气水" />
-                        <TextBlock Margin="0,1.5,6,0" Text="心远地自偏" />
-                        <TextBlock Margin="0,1.5,6,0" Text="红眼牧师鸟" />
-                        <TextBlock Margin="0,1.5,6,0" Text="rongbuqiv" />
-                        <TextBlock Margin="0,1.5,6,0" Text="蓝莓不吃梨" />
-                        <TextBlock Margin="0,1.5,6,0" Text="小崔小小崔" />
                         <TextBlock Margin="0,1.5,6,0" Text="昨晚没宵夜" />
                         <TextBlock Margin="0,1.5,6,0" Text="邪月血夜雪" />
                         <TextBlock Margin="0,1.5,6,0" Text="一条小飞羊" />
-                        <TextBlock Margin="0,1.5,6,0" Text="澪辰_liang." />
-                        <TextBlock Margin="0,1.5,6,0" Text="无响应~😋" />
-                        <TextBlock Margin="0,1.5,6,0" Text="AlphaBruh" />
-                        <TextBlock Margin="0,1.5,6,0" Text="TAATCGGC" />
+                        <TextBlock Margin="0,1.5,6,0" Text="MyWangs_" />
                         <TextBlock Margin="0,1.5,6,0" Text="shirakamio" />
                         <TextBlock Margin="0,1.5,6,0" Text="glhf114514" />
-                        <TextBlock Margin="0,1.5,6,0" Text="晓鸢Official" />
                         <TextBlock Margin="0,1.5,6,0" Text="BlackGreen" />
-                        <TextBlock Margin="0,1.5,6,0" Text="genie_timer" />
                         <TextBlock Margin="0,1.5,6,0" Text="tanwanyu15" />
-                        <TextBlock Margin="0,1.5,6,0" Text="忧郁寒冰豆子" />
-                        <TextBlock Margin="0,1.5,6,0" Text="孤傲的王先森" />
-                        <TextBlock Margin="0,1.5,6,0" Text="许只好陆果王" />
-                        <TextBlock Margin="0,1.5,6,0" Text="精神贵族小超" />
-                        <TextBlock Margin="0,1.5,6,0" Text="牛杂の经济学" />
-                        <TextBlock Margin="0,1.5,6,0" Text="Felix教皇先生" />
-                        <TextBlock Margin="0,1.5,6,0" Text="BronzeApple" />
-                        <TextBlock Margin="0,1.5,6,0" Text="Tequila_0314" />
-                        <TextBlock Margin="0,1.5,6,0" Text="小炎清丶Pvpd" />
+                        <TextBlock Margin="0,1.5,6,0" Text="。。。。。。" />
+                        <TextBlock Margin="0,1.5,6,0" Text="沉默的玄晓羲" />
                         <TextBlock Margin="0,1.5,6,0" Text="Isshiki Satoshi" />
                         <TextBlock Margin="0,1.5,6,0" Text="Lemuel-China" />
-                        <TextBlock Margin="0,1.5,6,0" Text="任我被回忆捉弄" />
-                        <TextBlock Margin="0,1.5,6,0" Text="打游戏的坏女人" />
-                        <TextBlock Margin="0,1.5,6,0" Text="lactobionicAcid" />
-                        <TextBlock Margin="0,1.5,6,0" Text="小卖部豪抢八百块" />
-                        <TextBlock Margin="0,1.5,6,0" Text="爱玩电脑的小叶子" />
-                        <TextBlock Margin="0,1.5,6,0" Text="Κονσταντινοπλε" />
-                        <TextBlock Margin="0,1.5,6,0" Text="栏目鱼家的拦路虎" />
-                        <TextBlock Margin="0,1.5,6,0" Text="春水秋月，夏花冬雪" />
-                        <TextBlock Margin="0,1.5,6,0" Text="XzXqLoveMinecraft" />
+                        <TextBlock Margin="0,1.5,6,0" Text="AppleMooosh" />
+                        <TextBlock Margin="0,1.5,6,0" Text="怕做苦力的苦力怕" />
+                        <TextBlock Margin="0,1.5,6,0" Text="mmmmmmmmmmmmm" />
                     </WrapPanel>
                     <Grid Height="35">
                         <Grid.ColumnDefinitions>

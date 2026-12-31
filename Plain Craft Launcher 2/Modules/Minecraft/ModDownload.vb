@@ -2,6 +2,14 @@ Public Module ModDownload
 
 #Region "DlClient* | Minecraft 客户端"
 
+    '下载限制
+    Public Const McDownloadLoginRequiredMessage As String = "需要登录正版账号后才能下载游戏！请在启动页选择【正版】并登录，然后再试。"
+    Public ReadOnly Property CanDownloadMc As Boolean
+        Get
+            Return HasDeveloperKey OrElse Settings.Get(Of Boolean)("HintBuy")
+        End Get
+    End Property
+
     ''' <summary>
     ''' 返回某 Minecraft 版本对应的原版主 Jar 文件的下载信息，要求对应依赖版本已存在。
     ''' 失败则抛出异常，不需要下载则返回 Nothing。
@@ -1213,7 +1221,7 @@ Public Module ModDownload
         For Each Source In Urls
             Try
                 Return NetRequestByClient(Source.Url, Method, Content, ContentType, Timeout:=Source.Timeout * 1000, Encoding:=Encoding.UTF8, RequireJson:=True).DeserializeJson()
-            Catch ex As Exception
+            Catch ex As Exception When Not ex.IsCanceled
                 Errors.Add(ex)
             End Try
         Next

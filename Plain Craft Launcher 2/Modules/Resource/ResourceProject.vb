@@ -22,10 +22,6 @@ Public Class ResourceProject
     ''' CurseForge 工程的数字 ID。Modrinth 工程的乱码 ID。
     ''' </summary>
     Public ReadOnly Id As String
-    ''' <summary>
-    ''' CurseForge 文件列表的数字 ID。Modrinth 工程的此项无效。
-    ''' </summary>
-    Public ReadOnly CurseForgeFileIds As List(Of Integer)
 
     '描述性信息
 
@@ -119,6 +115,15 @@ Public Class ResourceProject
             Return If(WikiEntry Is Nothing, 0, WikiEntry.Id)
         End Get
     End Property
+    '同一百科页面可能收录多个分支。只有明确配对的两个平台项目才共用安装状态
+    Friend ReadOnly Property InstallKey As String
+        Get
+            If WikiEntry IsNot Nothing AndAlso WikiEntry.Slugs.Count = 2 AndAlso WikiEntry.Slugs(Platform) = Slug Then
+                Return "modrinth:" & WikiEntry.Slugs(ResourcePlatforms.Modrinth)
+            End If
+            Return Id
+        End Get
+    End Property
     ''' <summary>
     ''' 翻译后的中文名。若数据库没有则等同于 RawName。
     ''' </summary>
@@ -140,7 +145,6 @@ Public Class ResourceProject
             Types = Data("Types").ToObject(Of Integer)
             Slug = Data("Slug")
             Id = Data("Id")
-            If Data.ContainsKey("CurseForgeFileIds") Then CurseForgeFileIds = CType(Data("CurseForgeFileIds"), JArray).Select(Function(t) t.ToObject(Of Integer)).ToList
             RawName = Data("RawName")
             Description = Data("Description")
             Website = Data("Website")
@@ -191,24 +195,19 @@ Public Class ResourceProject
                 Else
                     Types = ResourceTypes.DataPack
                 End If
-                'FileIndexes / VanillaMajorVersions / ModLoaders
-                ModLoaders = ModLoaders.None
-                Dim Files As New List(Of KeyValuePair(Of Integer, List(Of String))) 'FileId, GameVersions
+                'GameVersions / ModLoaders
+                Dim GameVersions As New List(Of String)
                 For Each File In If(Data("latestFiles"), New JArray)
                     Dim NewFile = ResourceVersion.FromPlatformJson(File, Types)
                     If Not NewFile.DownloadAvailable Then Continue For
                     ModLoaders = ModLoaders Or NewFile.ModLoaders
-                    Dim GameVersions = File("gameVersions").ToObject(Of List(Of String))
-                    If Not GameVersions.Any(Function(v) McVersion.IsStandardFormat(v)) Then Continue For
-                    Files.Add(New KeyValuePair(Of Integer, List(Of String))(File("id"), GameVersions))
+                    GameVersions.AddRange(NewFile.FileGameVersions)
                 Next
                 For Each File In If(Data("latestFilesIndexes"), New JArray) '这俩玩意儿包含的文件不一样，见 #3599
                     If Not McVersion.IsStandardFormat(File("gameVersion")) Then Continue For
-                    Files.Add(New KeyValuePair(Of Integer, List(Of String))(File("fileId"), {File("gameVersion").ToString}.ToList))
+                    GameVersions.Add(File("gameVersion").ToString)
                 Next
-                CurseForgeFileIds = Files.Select(Function(f) f.Key).Distinct.ToList
-                Drops = Files.SelectMany(Function(f) f.Value).
-                    Select(Function(v) McVersion.VersionToDrop(v)).Where(Function(v) v <> 209).Distinct.OrderByDescending(Function(v) v).ToList
+                Drops = GameVersions.Select(Function(v) McVersion.VersionToDrop(v)).Where(Function(v) v <> 209).Distinct.OrderByDescending(Function(v) v).ToList
                 'Tags
                 Tags = New List(Of String)
                 For Each Category In If(Data("categories"), New JArray). '镜像源 API 可能丢失此字段 (4267#issuecomment-2254590831)
@@ -321,16 +320,9 @@ Public Class ResourceProject
                 End Select
                 'Tags & ModLoaders
                 Tags = New List(Of String)
-                ModLoaders = ModLoaders.None
-                For Each Category In If(Data("loaders")?.Select(Function(t) t.ToString), {}).Concat(Data("categories").Select(Function(t) t.ToString))
-                    For Each Loader In EnumUtils.GetAllFlags(Of ModLoaders)()
-                        If Category = Loader.ToString.Lower Then
-                            ModLoaders = ModLoaders Or Loader
-                            Exit For
-                        End If
-                    Next
-                Next
-                For Each Category In Data("categories").Select(Function(t) t.ToString)
+                Dim Categories = Data("categories").Select(Function(t) t.ToString).ToList
+                ModLoaders = Resource.ParseModLoaders(If(Data("loaders")?.Select(Function(t) t.ToString), {}).Concat(Categories).ToList)
+                For Each Category In Categories
                     Select Case Category
                         Case "datapack" : Types = ResourceTypes.DataPack
                             '共用
@@ -413,8 +405,9 @@ Public Class ResourceProject
     ''' </summary>
     Public Shared Function FromProjectId(ProjectId As String, Platform As ResourcePlatforms) As ResourceProject
         If Not Platform.Flags.IsSingle Then Throw New ArgumentException($"必须指定单一平台，当前值为 {Platform}")
-        If Cache.ContainsKey(ProjectId) Then '存在缓存
-            Return Cache(ProjectId)
+        Dim Cached = Cache.GetOrDefault(ProjectId)
+        If Cached IsNot Nothing Then
+            Return Cached
         ElseIf Platform = ResourcePlatforms.CurseForge Then 'CurseForge
             Return New ResourceProject(DlModRequest("https://api.curseforge.com/v1/mods/" & ProjectId)("data"))
         Else 'Modrinth
@@ -429,8 +422,9 @@ Public Class ResourceProject
         '获取缓存
         Dim MissingProjectIds As New List(Of String)
         For Each ProjectId In ProjectIds
-            If Cache.ContainsKey(ProjectId) Then
-                Yield Cache(ProjectId)
+            Dim Cached = Cache.GetOrDefault(ProjectId)
+            If Cached IsNot Nothing Then
+                Yield Cached
             Else
                 MissingProjectIds.Add(ProjectId)
             End If
@@ -458,7 +452,6 @@ Public Class ResourceProject
         Json("Types") = CInt(Types)
         Json("Slug") = Slug
         Json("Id") = Id
-        If CurseForgeFileIds IsNot Nothing Then Json("CurseForgeFileIds") = New JArray(CurseForgeFileIds)
         Json("RawName") = RawName
         Json("Description") = Description
         Json("Website") = Website
@@ -475,7 +468,8 @@ Public Class ResourceProject
     ''' <summary>
     ''' 将当前工程信息实例化为控件。
     ''' </summary>
-    Public Function ToResourceItem(ShowMcVersionDesc As Boolean, ShowLoaderDesc As Boolean, Optional ProjectModLoaders As ModLoaders? = Nothing) As MyVirtualizingElement(Of MyResourceItem)
+    Public Function ToResourceItem(ShowMcVersionDesc As Boolean, ShowLoaderDesc As Boolean, Optional ProjectModLoaders As ModLoaders? = Nothing, Optional Page As PageResource = Nothing,
+                                   Optional Titles As (Title As String, SubTitle As String) = Nothing, Optional DisplayTags As IEnumerable(Of String) = Nothing) As MyVirtualizingElement(Of MyResourceItem)
         '获取版本描述
         Dim GameVersionDescription As String
         If Drops Is Nothing OrElse Not Drops.Any() Then
@@ -545,29 +539,23 @@ Public Class ResourceProject
                 End If
         End Select
         '实例化 UI
+        Dim Request = Page?.Loader.Input '虚拟化的行稍后才创建，届时页面可能已发起下一次搜索
         Return New MyVirtualizingElement(Of MyResourceItem)(
         Function()
-            Dim NewItem As New MyResourceItem With {.Tag = Me}
+            Dim NewItem As New MyResourceItem With {.Tag = Me, .Request = Request}
             ApplyLogoToMyImage(NewItem.PathLogo)
-            Dim Titles = GetControlTitle(True)
+            If Titles.Title Is Nothing Then Titles = GetControlTitle(True)
             NewItem.Title = Titles.Title
-            If Titles.SubTitle = "" Then
-                CType(NewItem.LabTitleRaw.Parent, StackPanel).Children.Remove(NewItem.LabTitleRaw)
-            Else
-                NewItem.SubTitle = Titles.SubTitle
-            End If
-            NewItem.Tags = Tags
+            If Titles.SubTitle <> "" Then NewItem.LabTitle.Inlines.Add(New Run(Titles.SubTitle) With {.FontSize = 12, .Foreground = New MyColor("#88909090")})
+            NewItem.LabTags.Text = If(DisplayTags, Tags).Join("  ")
             '注册事件
             WeakEventManager(Of ResourceProject, EventArgs).AddHandler(Me, NameOf(InfoUpdated), AddressOf NewItem.UpdateInfo)
             NewItem.Description = If(ChineseDescription, Description)?.ReplaceLineEndings("")
             '下边栏
             If Not ShowMcVersionDesc AndAlso Not ShowLoaderDesc Then
                 '全部隐藏
-                CType(NewItem.PathVersion.Parent, Grid).Children.Remove(NewItem.PathVersion)
-                CType(NewItem.LabVersion.Parent, Grid).Children.Remove(NewItem.LabVersion)
-                NewItem.ColumnVersion1.Width = New GridLength(0)
-                NewItem.ColumnVersion2.MaxWidth = 0
-                NewItem.ColumnVersion3.Width = New GridLength(0)
+                NewItem.PathVersion.Visibility = Visibility.Collapsed
+                NewItem.LabVersion.Visibility = Visibility.Collapsed
             ElseIf ShowMcVersionDesc AndAlso ShowLoaderDesc Then
                 '全部显示
                 NewItem.LabVersion.Text = If(ModLoaderDescriptionPart = "", "", ModLoaderDescriptionPart & " ") & GameVersionDescription
@@ -578,13 +566,15 @@ Public Class ResourceProject
                 '仅显示 Mod 加载器
                 NewItem.LabVersion.Text = ModLoaderDescriptionFull
             End If
-            NewItem.LabSource.Text = Platform.ToString
             NewItem.LabTime.Text = StringUtils.FormatTimeSpan(LastUpdate - Date.Now, True)
-            NewItem.LabDownload.Text =
-                If(DownloadCount > 100000000, Math.Round(DownloadCount / 100000000, 2) & " 亿",
-                If(DownloadCount > 100000, Math.Floor(DownloadCount / 10000) & " 万", DownloadCount))
+            If DownloadCount >= 100000000 Then
+                NewItem.LabDownload.Text = (DownloadCount / 100000000).ToString("0.00") & " 亿"
+            Else
+                NewItem.LabDownload.Text = If(DownloadCount > 100000, Math.Floor(DownloadCount / 10000) & " 万", DownloadCount)
+            End If
+            NewItem.Setup(Page)
             Return NewItem
-        End Function) With {.Height = 64}
+        End Function) With {.Height = 68}
     End Function
     Public Sub ApplyLogoToMyImage(Img As MyImage)
         If String.IsNullOrEmpty(LogoUrl) Then
@@ -676,7 +666,7 @@ NoSubtitle:
     ''' <summary>
     ''' 工程 ID 对应的工程实例的缓存。不会保存到文件。
     ''' </summary>
-    Protected Friend Shared Cache As New Dictionary(Of String, ResourceProject)
+    Protected Friend Shared Cache As New ConcurrentDictionary(Of String, ResourceProject)
 
     ''' <summary>
     ''' 检查是否与某个 Project 是相同的工程，只是在不同的网站。
@@ -697,7 +687,7 @@ NoSubtitle:
         'Mod 加载器一致
         If ModLoaders <> Project.ModLoaders Then Return False
         '若不为光影，则要求 MC 版本一致
-        If Types <> ResourceTypes.Shader AndAlso Drops.Ordered.SequenceEqual(Project.Drops.Ordered) Then Return False
+        If Types <> ResourceTypes.Shader AndAlso Not Drops.Ordered.SequenceEqual(Project.Drops.Ordered) Then Return False
         '最近更新时间差距在一周以内
         If Math.Abs((LastUpdate - Project.LastUpdate).TotalDays) > 7 Then Return False
         'MCMOD 翻译名 / 原名 / 描述文本 / Slug 的英文部分相同

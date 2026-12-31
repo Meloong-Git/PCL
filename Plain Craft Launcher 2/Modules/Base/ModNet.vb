@@ -204,7 +204,7 @@ Retry:
             Directory.CreateDirectory(PathTemp & "Cache\Http\")
             SyncLock RequestClientLock
                 If RequestClient Is Nothing Then '延迟初始化，以避免在程序启动前加载 CacheCow 导致 DLL 加载失败
-                    RequestClient = CacheCow.Client.ClientExtensions.CreateClient(New CacheCow.Client.FileCacheStore.FileStore(PathTemp & "Cache/Http/"), New HttpClientHandler With {
+                    RequestClient = CacheCow.Client.ClientExtensions.CreateClient(New HttpCacheStore(), New HttpClientHandler With {
                         .AutomaticDecompression = DecompressionMethods.Deflate Or DecompressionMethods.GZip,
                         .UseCookies = False '不设为 False 就不能从 Header 手动传入 Cookies
                     })
@@ -232,16 +232,22 @@ Retry:
             SecretHeadersSign(Url, Request, SimulateBrowserHeaders)
             If MaxBytes.HasValue Then Request.Headers.CacheControl = New Headers.CacheControlHeaderValue With {.NoStore = True} '避免在大小检查之前完整缓冲正文
             '发送请求
-            'CacheCow 读取缓存时若文件被占用，会调用不存在的 System.Net.Http.Formatting.resources，抛出异常（#8150）
+            '缓存文件被临时占用时重试（#8150）
             Retrier.Attempt(delay:=Function() TimeSpan.FromMilliseconds(200), isRetryAllowed:=Function(ex) TypeOf ex Is FileNotFoundException OrElse TypeOf ex Is IOException, action:=
             Sub(Attempt)
                 CancelToken?.Dispose() : CancelToken = New CancellationTokenSource(Timeout)
-                Dim ClonedRequest As HttpRequestMessage = Request.Clone() 'HttpRequestMessage 只能发送一次，重试时需要克隆一个新的
-                Try
-                    Response = RequestClient.SendAsync(ClonedRequest, HttpCompletionOption.ResponseHeadersRead, CancelToken.Token).GetResultWithTimeout(CancelToken, Timeout)
-                Finally
-                    ClonedRequest.Dispose()
-                End Try
+                Dim Address = Request.RequestUri
+                For RedirectCount = 0 To 1
+                    Using ClonedRequest As HttpRequestMessage = Request.Clone() 'HttpRequestMessage 只能发送一次，重试时需要克隆一个新的
+                        ClonedRequest.RequestUri = Address
+                        Response = RequestClient.SendAsync(ClonedRequest, HttpCompletionOption.ResponseHeadersRead, CancelToken.Token).GetResultWithTimeout(CancelToken, Timeout)
+                    End Using
+                    'Modrinth 会用 308 将旧项目名换成 ID。Framework 不自动跟随 308，只允许同一接口改一次查询参数
+                    If RedirectCount = 1 OrElse CInt(Response.StatusCode) <> 308 OrElse Method <> HttpMethod.Get OrElse Response.Headers.Location Is Nothing Then Exit For
+                    Address = New Uri(Address, Response.Headers.Location)
+                    If Address.GetLeftPart(UriPartial.Path) <> Request.RequestUri.GetLeftPart(UriPartial.Path) Then Exit For
+                    Response.Dispose()
+                Next
             End Sub)
             '读取响应
             CancelToken.Dispose() : CancelToken = New CancellationTokenSource(Timeout)
@@ -258,6 +264,9 @@ Retry:
             Throw
         Catch ex As TimeoutException
             Throw New WebException($"连接服务器超时，请稍后再试，或使用 VPN 改善网络环境（{Method}, {Url}）", WebExceptionStatus.Timeout)
+        Catch ex As ThreadInterruptedException
+            CancelToken?.Cancel() '中断等待线程时，同时取消仍在执行的 HTTP 请求
+            Throw
         Catch ex As Exception
             If TypeOf ex IsNot TaskCanceledException Then ex.ThrowIfCanceled() 'GetResultWithTimeout 会抛出 TaskCanceledException
             If ex.IsBadNetwork Then
@@ -271,6 +280,23 @@ Retry:
             Response?.Dispose()
         End Try
     End Function
+    Private Class HttpCacheStore
+        Inherits CacheCow.Client.FileCacheStore.FileStore
+        Implements CacheCow.Common.ICacheStore
+        Public Sub New()
+            MyBase.New(PathTemp & "Cache/Http/")
+        End Sub
+        '移除 CacheCow 损坏的缓存（#8150）
+        Private Async Function ReadAsync(Key As CacheCow.Common.CacheKey) As Task(Of HttpResponseMessage) Implements CacheCow.Common.ICacheStore.GetValueAsync
+            Try
+                Return Await MyBase.GetValueAsync(Key).ConfigureAwait(False)
+            Catch ex As Exception When (TypeOf ex Is IOException OrElse TypeOf ex Is InvalidOperationException) AndAlso (ex.Source = "System.Net.Http.Formatting" OrElse ex.Message.Contains("System.Net.Http.Formatting.resources"))
+                '解析异常也可能被本地化资源加载异常覆盖
+            End Try
+            Await TryRemoveAsync(Key).ConfigureAwait(False) 'VB 不支持在 Catch 中 Await
+            Return Nothing
+        End Function
+    End Class
     Private RequestClient As HttpClient = Nothing
     Private RequestClientLock As New Object
 

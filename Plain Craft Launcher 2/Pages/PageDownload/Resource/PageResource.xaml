@@ -6,90 +6,121 @@
       xmlns:local="clr-namespace:PCL"
       mc:Ignorable="d" 
       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Orientation="Vertical" Margin="25">
-        <local:MyCard Title="搜索XXX" Margin="0,0,0,15" x:Name="PanAlways">
-            <StackPanel Margin="25,40,25,15">
-                <Grid Margin="0,0,0,11" HorizontalAlignment="Stretch">
+    <Grid Margin="25,25,25,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel x:Name="PanAlways">
+            <local:MySearchBox x:Name="TextSearchName" />
+            <DockPanel Name="PanFilters" Margin="0,10,0,13">
+                <Grid x:Name="PanPack" DockPanel.Dock="Right" Visibility="Collapsed" VerticalAlignment="Top" Margin="8,0,0,0">
+                    <local:MyDropShadow CornerRadius="6" ShadowRadius="3.5" Margin="-1.5,0,-1.5,-3"
+                                        Color="{DynamicResource ColorObject1}" Opacity="0.033" IsHitTestVisible="False" />
+                    <Border CornerRadius="6" Background="White" BorderBrush="{DynamicResource ColorBrushCardBorder}" BorderThickness="1"
+                            SnapsToDevicePixels="True" UseLayoutRounding="True">
+                        <local:MyIconTextButton x:Name="BtnSearchInstallModPack" Text="导入压缩包" CornerRadius="5" MinHeight="25"
+                                                LogoScale="0.85" LogoMargin="8,0,0,0" TextMargin="3.5,0,7,1" FontSize="12"
+                                                Logo="M0,2Q0,0 2,0H6.7Q7.1,0 7.5,.35L9.4,1.9H16Q18,1.9 18,3.9V6H18.4Q20.65,6 19.7,8L15.9,15Q15.4,16 14.3,16H1Q0,16 0,15Z M1.5,11.1L3.7,7Q4.2,6 5.3,6H16.5V3.9Q16.5,3.4 16,3.4H8.9L6.5,1.5H2Q1.5,1.5 1.5,2Z M1.85,14.5H14.45L18.25,7.5H5.65Z"
+                                                ToolTip="在当前 Minecraft 文件夹下安装整合包" />
+                    </Border>
+                </Grid>
+                <Grid HorizontalAlignment="Left" ClipToBounds="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="1.3*" />
-                        <ColumnDefinition Width="1.2*" />
-                        <ColumnDefinition Width="50" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="28" />
-                        <RowDefinition Height="9" />
-                        <RowDefinition Height="28" />
-                    </Grid.RowDefinitions>
-                    <TextBlock VerticalAlignment="Center" HorizontalAlignment="Left" Text="名称" Margin="0,0,18,0" />
-                    <local:MyTextBox x:Name="TextSearchName" Grid.Column="1" Grid.ColumnSpan="2" />
-                    <TextBlock VerticalAlignment="Center" Grid.Row="2" HorizontalAlignment="Left" Text="版本" Margin="0,0,18,0" />
-                    <local:MyComboBox x:Name="TextSearchVersion" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" IsEditable="True" IsTextSearchEnabled="False">
-                        <local:MyComboBoxItem Content="全部 (也可自行输入)" IsSelected="True" />
-                        <local:MyComboBoxItem Content="26.2" />
-                        <local:MyComboBoxItem Content="26.1" />
-                        <local:MyComboBoxItem Content="1.21.11" />
-                        <local:MyComboBoxItem Content="1.21.8" />
-                        <local:MyComboBoxItem Content="1.21.4" />
-                        <local:MyComboBoxItem Content="1.21.1" />
-                        <local:MyComboBoxItem Content="1.20.1" />
-                        <local:MyComboBoxItem Content="1.19.2" />
-                        <local:MyComboBoxItem Content="1.18.2" />
-                        <local:MyComboBoxItem Content="1.16.5" />
-                        <local:MyComboBoxItem Content="1.12.2" />
-                        <local:MyComboBoxItem Content="1.7.10" />
-                    </local:MyComboBox>
-                    <TextBlock x:Name="LabSearchSource" VerticalAlignment="Center" Grid.Column="4" HorizontalAlignment="Left" Text="来源" Margin="0,0,18,0" />
-                    <local:MyComboBox x:Name="ComboSearchSource" Grid.Column="5">
-                        <local:MyComboBoxItem Content="全部" Tag="3" IsSelected="True" />
-                        <local:MyComboBoxItem Content="CurseForge" Tag="1" />
-                        <local:MyComboBoxItem Content="Modrinth" Tag="2" />
-                    </local:MyComboBox>
-                    <local:MyComboBox x:Name="ComboSearchLoader" Visibility="Collapsed" Grid.Row="2" Grid.Column="2" Margin="10,0,0,0">
-                        <local:MyComboBoxItem Content="任意 Mod 加载器" IsSelected="True" Tag="0" />
-                        <local:MyComboBoxItem Content="Forge" Tag="1" />
-                        <local:MyComboBoxItem Content="NeoForge" Tag="16" />
-                        <local:MyComboBoxItem Content="Fabric" Tag="4" />
-                        <local:MyComboBoxItem Content="LiteLoader" Tag="2" />
-                    </local:MyComboBox>
-                    <TextBlock VerticalAlignment="Center" Grid.Column="4" Grid.Row="2" HorizontalAlignment="Left" Text="类型" Margin="0,0,18,0" />
-                    <local:MyComboBox x:Name="ComboSearchTag" Grid.Column="5" Grid.Row="2" />
+                    <Grid.Resources>
+                        <Style TargetType="local:ResourceFilter">
+                            <Setter Property="Margin" Value="0,0,8,10" />
+                        </Style>
+                    </Grid.Resources>
+                    <TextBlock Text="目标" Visibility="{Binding Visibility, ElementName=FilterTarget}" Margin="3,0,9,10"
+                               Foreground="{StaticResource ColorBrushGray4}" FontSize="12" VerticalAlignment="Center" />
+                    <local:ResourceFilter x:Name="FilterTarget" Grid.Column="1" Title="安装到" Margin="0,0,9,10" />
+                    <TextBlock Grid.Column="2" Text="筛选" Visibility="{Binding Visibility, ElementName=FilterTarget}" Margin="20,0,9,10"
+                               Foreground="{StaticResource ColorBrushGray4}" FontSize="12" VerticalAlignment="Center" />
+                    <local:ResourceFilter x:Name="FilterVersion" Grid.Column="3" Title="MC 版本">
+                        <local:MyMenuItem Header="26.4.1" />
+                        <local:MyMenuItem Header="26.4" />
+                        <local:MyMenuItem Header="26.3" />
+                        <local:MyMenuItem Header="26.2" />
+                        <local:MyMenuItem Header="26.1.2" />
+                        <local:MyMenuItem Header="1.21.11" />
+                        <local:MyMenuItem Header="1.21.1" />
+                        <local:MyMenuItem Header="1.20.1" />
+                        <local:MyMenuItem Header="1.19.2" />
+                        <local:MyMenuItem Header="1.16.5" />
+                        <local:MyMenuItem Header="1.12.2" />
+                        <local:MyMenuItem Header="1.7.10" />
+                    </local:ResourceFilter>
+                    <local:ResourceFilter x:Name="FilterLoader" Grid.Column="4" Title="加载器">
+                        <local:MyMenuItem Header="Forge" />
+                        <local:MyMenuItem Header="NeoForge" />
+                        <local:MyMenuItem Header="Fabric" />
+                        <local:MyMenuItem Header="LiteLoader" />
+                    </local:ResourceFilter>
+                    <local:ResourceFilter x:Name="FilterTag" Grid.Column="5" Title="标签" />
+                    <local:ResourceFilter x:Name="FilterSource" Grid.Column="6" Title="来源" Margin="0,0,0,10" AllMeansAny="True">
+                        <local:MyMenuItem Header="CurseForge" />
+                        <local:MyMenuItem Header="Modrinth" />
+                    </local:ResourceFilter>
                 </Grid>
-                <Grid Margin="0,4,0,6" Height="35">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="Button" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="Button" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="Button" />
-                    </Grid.ColumnDefinitions>
-                    <local:MyButton x:Name="BtnSearchRun" Text="搜索" MinWidth="140" Padding="13,0" Margin="0,0,20,0" ColorType="Highlight" />
-                    <local:MyButton x:Name="BtnSearchReset" Text="重置条件" MinWidth="140" Padding="13,0" Margin="0,0,20,0" Grid.Column="1" />
-                    <local:MyButton x:Name="BtnSearchInstallModPack" Text="安装已有整合包" MinWidth="140" Padding="13,0" Margin="0,0,20,0" Grid.Column="2"
-                                    ToolTip="在当前选择的 Minecraft 文件夹下安装整合包" />
+            </DockPanel>
+            <Popup Name="PopupFilter" Placement="Bottom" PlacementTarget="{Binding ElementName=PanAlways}" AllowsTransparency="True" StaysOpen="False">
+                <Grid Opacity="{Binding MainWindow.Opacity, Source={x:Static Application.Current}, FallbackValue=1}">
+                    <local:MyMenuPanel x:Name="PanFilterMenu" Focusable="True" FocusVisualStyle="{x:Null}" KeyboardNavigation.DirectionalNavigation="None">
+                        <DockPanel MaxHeight="336">
+                            <StackPanel Name="PanVersionInput" DockPanel.Dock="Top" Margin="8,10,8,-8">
+                                <local:MyTextBox x:Name="TextVersion" HintText="输入版本号 …" Height="24" Padding="7.5,0,8,0" BorderThickness="0" HasBackground="False" />
+                                <Separator Style="{StaticResource {x:Static MenuItem.SeparatorStyleKey}}" />
+                            </StackPanel>
+                            <local:MyScrollViewer x:Name="ScrollFilter" Style="{StaticResource MenuScrollViewer}">
+                                <ItemsControl x:Name="PanOptions" Margin="0,0,2,0" ItemsSource="{Binding Options}" MenuItem.Click="OptionClick">
+                                    <ItemsControl.ItemContainerStyle>
+                                        <Style TargetType="local:MyMenuItem" BasedOn="{StaticResource {x:Type local:MyMenuItem}}">
+                                            <Setter Property="IsCheckable" Value="True" />
+                                            <Setter Property="IsMultiSelect" Value="True" />
+                                            <Setter Property="StaysOpenOnClick" Value="True" />
+                                        </Style>
+                                    </ItemsControl.ItemContainerStyle>
+                                </ItemsControl>
+                            </local:MyScrollViewer>
+                        </DockPanel>
+                    </local:MyMenuPanel>
                 </Grid>
-            </StackPanel>
-        </local:MyCard>
-        <StackPanel x:Name="PanContent">
-            <local:MyHint x:Name="HintError" HasBorder="True" Text="无法连接到 Modrinth，所以目前仅显示了来自 CurseForge 的内容，搜索结果可能不全。&#xa;请稍后再试，或使用 VPN 改善网络环境。" Theme="Yellow" Margin="0,0,0,15" />
-            <local:MyCard x:Name="CardProjects" UseAnimation="False">
-                <StackPanel x:Name="PanProjects" Margin="12" />
-            </local:MyCard>
-            <local:MyCard Margin="0,15,0,0" x:Name="CardPages" HorizontalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Height="23" Margin="10,7">
-                    <local:MyIconButton x:Name="BtnPageFirst" IsEnabled="False" Opacity="0.2" Margin="0,0.5,5,0.5"
-                        Logo="M496.213333 329.856L315.306667 510.848l180.992 181.077333a42.666667 42.666667 0 1 1-60.330667 60.330667l-211.2-211.2a42.453333 42.453333 0 0 1-11.818667-22.613333l-0.597333-5.034667v-5.034667a42.496 42.496 0 0 1 12.373333-27.648l211.2-211.2a42.666667 42.666667 0 0 1 60.373334 60.330667z m298.666667 0l-180.949333 180.992 180.992 181.077333a42.666667 42.666667 0 1 1-60.330667 60.330667l-211.2-211.2a42.453333 42.453333 0 0 1-11.818667-22.613333l-0.597333-5.034667v-5.034667a42.496 42.496 0 0 1 12.373333-27.648l211.2-211.2a42.666667 42.666667 0 0 1 60.373334 60.330667z" />
-                    <local:MyIconButton x:Name="BtnPageLeft" IsEnabled="False" Opacity="0.2" Margin="0,0,5,0"
-                        Logo="M650.752 278.357333l-241.322667 241.365334 241.322667 241.365333a42.666667 42.666667 0 1 1-60.330667 60.330667l-271.530666-271.530667a42.453333 42.453333 0 0 1-11.818667-22.613333l-0.597333-5.034667v-5.034667a42.496 42.496 0 0 1 12.416-27.648l271.530666-271.530666a42.666667 42.666667 0 0 1 60.330667 60.330666z" />
-                    <TextBlock x:Name="LabPage" Text="1" 
-                               Margin="8,0,13,0" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
-                    <local:MyIconButton x:Name="BtnPageRight" Margin="0,0,30,0"
-                        Logo="M404.309333 278.357333l241.322667 241.365334-241.322667 241.365333a42.666667 42.666667 0 1 0 60.330667 60.330667l271.530667-271.530667a42.453333 42.453333 0 0 0 11.818666-22.613333l0.597334-5.034667v-5.034667a42.496 42.496 0 0 0-12.416-27.648L464.64 218.026667a42.666667 42.666667 0 0 0-60.330667 60.330666z" />
-                </StackPanel>
-            </local:MyCard>
+            </Popup>
         </StackPanel>
-        <local:MyCard HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" x:Name="PanLoad" UseAnimation="False" Margin="40,50">
+        <Grid Grid.Row="1" x:Name="PanContent">
+            <local:MyCard x:Name="CardEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" UseAnimation="False" Margin="40,0" Visibility="Collapsed">
+                <local:MyLoading x:Name="LoadEmpty" AutoRun="False" Margin="20,20,20,17" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </local:MyCard>
+            <StackPanel x:Name="PanResults" Margin="0,0,0,15">
+                <local:MyHint x:Name="HintError" HasBorder="True" Text="无法连接到 Modrinth，所以目前仅显示了来自 CurseForge 的内容，搜索结果可能不全。&#xa;请稍后再试，或使用 VPN 改善网络环境。" Theme="Yellow" Margin="0,0,0,15" />
+                <local:MyCard UseAnimation="False">
+                    <StackPanel x:Name="PanProjects" Margin="11" />
+                </local:MyCard>
+                <local:MyCard Margin="0,15,0,0" x:Name="CardPages" HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Height="23" Margin="10,7">
+                        <local:MyIconButton x:Name="BtnPageFirst" IsEnabled="False" Opacity="0.2" Margin="0,0.5,5,0.5"
+                            Logo="M496.213333 329.856L315.306667 510.848l180.992 181.077333a42.666667 42.666667 0 1 1-60.330667 60.330667l-211.2-211.2a42.453333 42.453333 0 0 1-11.818667-22.613333l-0.597333-5.034667v-5.034667a42.496 42.496 0 0 1 12.373333-27.648l211.2-211.2a42.666667 42.666667 0 0 1 60.373334 60.330667z m298.666667 0l-180.949333 180.992 180.992 181.077333a42.666667 42.666667 0 1 1-60.330667 60.330667l-211.2-211.2a42.453333 42.453333 0 0 1-11.818667-22.613333l-0.597333-5.034667v-5.034667a42.496 42.496 0 0 1 12.373333-27.648l211.2-211.2a42.666667 42.666667 0 0 1 60.373334 60.330667z" />
+                        <local:MyIconButton x:Name="BtnPageLeft" IsEnabled="False" Opacity="0.2" Margin="0,0,5,0"
+                            Logo="M650.752 278.357333l-241.322667 241.365334 241.322667 241.365333a42.666667 42.666667 0 1 1-60.330667 60.330667l-271.530666-271.530667a42.453333 42.453333 0 0 1-11.818667-22.613333l-0.597333-5.034667v-5.034667a42.496 42.496 0 0 1 12.416-27.648l271.530666-271.530666a42.666667 42.666667 0 0 1 60.330667 60.330666z" />
+                        <TextBlock x:Name="LabPage" Text="1"
+                                   Margin="8,0,13,0" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+                        <local:MyIconButton x:Name="BtnPageRight" Margin="0,0,30,0"
+                            Logo="M404.309333 278.357333l241.322667 241.365334-241.322667 241.365333a42.666667 42.666667 0 1 0 60.330667 60.330667l271.530667-271.530667a42.453333 42.453333 0 0 0 11.818666-22.613333l0.597334-5.034667v-5.034667a42.496 42.496 0 0 0-12.416-27.648L464.64 218.026667a42.666667 42.666667 0 0 0-60.330667 60.330666z" />
+                    </StackPanel>
+                </local:MyCard>
+            </StackPanel>
+        </Grid>
+        <local:MyCard Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" x:Name="PanLoad" UseAnimation="False" Margin="40,0,40,60">
             <local:MyLoading Text="正在获取XXX列表" Margin="20,20,20,17" x:Name="Load" HorizontalAlignment="Center" VerticalAlignment="Center" ShowProgress="True" />
         </local:MyCard>
-    </StackPanel>
+    </Grid>
 </local:MyScrollViewer>

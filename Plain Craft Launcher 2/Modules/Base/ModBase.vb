@@ -6,12 +6,12 @@ Public Module ModBase
 #Region "声明"
 
     '下列版本信息由更新器自动修改
-    Public Const VersionBaseName As String = "2.99.2.0" '显示用版本名
+    Public Const VersionBaseName As String = "2.100.0.0" '显示用版本名
     Public Const CommitHash As String = "" 'Commit Hash，由 GitHub Workflow 自动替换
 #If RELEASE Then
-    Public Const VersionCode As Integer = 421 '正式版
+    Public Const VersionCode As Integer = 423 '正式版
 #Else
-    Public Const VersionCode As Integer = 422 '快照版
+    Public Const VersionCode As Integer = 424 '快照版
 #End If
 
     '版本信息
@@ -534,22 +534,29 @@ Public Module ModBase
     ''' <param name="Key">键。</param>
     ''' <param name="Value">值。</param>
     Public Sub WriteIni(FileName As String, Key As String, Value As String)
+        WriteIni(FileName, {New KeyValuePair(Of String, String)(Key, Value)})
+    End Sub
+    Friend Sub WriteIni(FileName As String, Values As IReadOnlyCollection(Of KeyValuePair(Of String, String)))
+        If Values.Count = 0 Then Return
+        Dim Key As String = Nothing, Value As String = Nothing
         Try
-            '预处理
-            If Key.Contains(":") Then Throw New Exception($"尝试写入 ini 文件 {FileName} 的键名中包含了冒号：{Key}")
-            Key = Key.ReplaceLineEndings("")
-            Value = Value?.ReplaceLineEndings("")
-            '获取目前文件
             Dim Content = IniGetContent(FileName)
             If Content Is Nothing Then Content = New ConcurrentDictionary(Of String, String)
-            '更新值
-            If Value Is Nothing Then
-                If Not Content.Remove(Key) Then Return '无需处理
-            Else
+            Dim Changed As Boolean
+            For Each Pair In Values
+                Key = Pair.Key.ReplaceLineEndings("")
+                Value = Pair.Value?.ReplaceLineEndings("")
+                If Key.Contains(":") Then Throw New Exception($"尝试写入 ini 文件 {FileName} 的键名中包含了冒号：{Key}")
+                If Value Is Nothing Then
+                    If Content.Remove(Key) Then Changed = True
+                    Continue For
+                End If
                 Dim ExistingValue As String = Nothing
-                If Content.TryGetValue(Key, ExistingValue) AndAlso ExistingValue = Value Then Return '无需处理
+                If Content.TryGetValue(Key, ExistingValue) AndAlso ExistingValue = Value Then Continue For
                 Content(Key) = Value
-            End If
+                Changed = True
+            Next
+            If Not Changed Then Return
             '写入文件
             Dim FileContent As New StringBuilder
             For Each Pair In Content
@@ -1086,6 +1093,7 @@ Public Module ModBase
 #Region "UI"
 
     'DPI 转换
+    'TODO: 它不会监听 DPI 变化
     Public ReadOnly DPI As Integer = System.Drawing.Graphics.FromHwnd(IntPtr.Zero).DpiX
     ''' <summary>
     ''' 将经过 DPI 缩放的 WPF 尺寸转化为实际的像素尺寸。

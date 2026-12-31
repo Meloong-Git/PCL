@@ -30,6 +30,31 @@ Public Class MyIconTextButton
         End Set
     End Property
 
+    Public Property LogoMargin As Thickness
+        Get
+            Return ShapeLogo.Margin
+        End Get
+        Set(value As Thickness)
+            ShapeLogo.Margin = value
+        End Set
+    End Property
+    Public Property TextMargin As Thickness
+        Get
+            Return LabText.Margin
+        End Get
+        Set(value As Thickness)
+            LabText.Margin = value
+        End Set
+    End Property
+    Public Property FontSize As Double
+        Get
+            Return LabText.FontSize
+        End Get
+        Set(value As Double)
+            LabText.FontSize = value
+        End Set
+    End Property
+
     Public ReadOnly Property Inlines As InlineCollection
         Get
             Return LabText.Inlines

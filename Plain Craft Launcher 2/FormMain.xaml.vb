@@ -11,6 +11,14 @@ Public Class FormMain
         Dim FeatureList As New List(Of KeyValuePair(Of Integer, String))
         '统计更新日志条目
         If BuildType = BuildTypes.Release Then
+            If LastVersion < 423 Then 'Release 2.100.0.0
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "恢复：在 PCL 登录过正版账号后，即可正常下载 MC、安装整合包！"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：一键安装、更新 Mod，自动下载前置并检查是否已安装"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "优化：下载社区资源时，允许多选 MC 版本、Mod 加载器和标签"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "优化：重做菜单 UI，调整卡片、按钮、侧栏和提示框的样式"))
+                FeatureCount += 19
+                BugCount += 11
+            End If
             If LastVersion < 421 Then 'Release 2.99.2.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：地图下载"))
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "新增：Mod、整合包等社区资源的简介会自动翻译成中文"))
@@ -30,9 +38,6 @@ Public Class FormMain
             End If
             If LastVersion < 415 Then 'Release 2.99.0.1
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "优化：为设置更新添加部分黑名单"))
-            End If
-            If LastVersion < 413 Then 'Release 2.99.0.0
-                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "删除：PCL 不再提供 MC 下载功能，非常抱歉 qwq……"))
             End If
             If LastVersion < 411 Then 'Release 2.14.0.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：允许修改、添加、移除、更新已安装版本的各个组件，可从版本设置中进入"))
@@ -123,6 +128,14 @@ Public Class FormMain
             '3：BUG+ IMP* FEAT-
             '2：BUG* IMP-
             '1：BUG-
+            If LastVersion < 424 Then 'Snapshot 2.100.0.0
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "恢复：在 PCL 登录过正版账号后，即可正常下载 MC、安装整合包！"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：一键安装、更新 Mod，自动下载前置并检查是否已安装"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "优化：下载社区资源时，允许多选 MC 版本、Mod 加载器和标签"))
+                FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "优化：重做菜单 UI，调整卡片、按钮、侧栏和提示框的样式"))
+                FeatureCount += 19
+                BugCount += 11
+            End If
             If LastVersion < 422 Then 'Snapshot 2.99.2.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：地图下载"))
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "新增：Mod、整合包等社区资源的简介会自动翻译成中文"))
@@ -142,9 +155,6 @@ Public Class FormMain
             End If
             If LastVersion < 416 Then 'Snapshot 2.99.0.1
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "优化：为设置更新添加部分黑名单"))
-            End If
-            If LastVersion < 414 Then 'Snapshot 2.99.0.0
-                FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "删除：PCL 不再提供 MC 下载功能，非常抱歉 qwq……"))
             End If
             If LastVersion < 412 Then 'Snapshot 2.14.0.0
                 FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：允许修改、添加、移除、更新已安装版本的各个组件，可从版本设置中进入"))
@@ -357,6 +367,7 @@ Public Class FormMain
         [AddHandler](DragDrop.DragOverEvent, New DragEventHandler(AddressOf HandleDrag), handledEventsToo:=True)
         '加载 UI
         InitializeComponent()
+        RectLeftBorder.BorderThickness = New Thickness(0, 0, 1 / VisualTreeHelper.GetDpi(Me).DpiScaleX, 0)
         Opacity = 0
         '开启管理员权限下的文件拖拽
         If WindowsUtils.HasAdminRole() Then
@@ -1116,7 +1127,7 @@ Public Class FormMain
                     RunInUi(Sub() FrmMain.PageChange(FormMain.PageType.TaskManager))
                     Return
                 Catch ex As Exception
-                    If Not HasDeveloperKey AndAlso ex.Message = "PCL 不再提供 MC 下载功能，非常抱歉 qwq……" Then
+                    If Not CanDownloadMc AndAlso ex.Message = McDownloadLoginRequiredMessage Then
                         Hint(ex.Message, HintType.Red)
                         Return
                     End If
@@ -1410,7 +1421,7 @@ Public Class FormMain
             Select Case Stack.Page
                 Case PageType.Download
                     If FrmDownloadLeft Is Nothing Then FrmDownloadLeft = New PageDownloadLeft
-                    CType(FrmDownloadLeft.PanItem.Children(SubType), MyListItem).SetChecked(True, True, Stack = PageCurrent)
+                    FrmDownloadLeft.PanItem.Children.OfType(Of MyListItem).First(Function(item) CInt(item.Tag) = SubType).SetChecked(True, True, Stack = PageCurrent)
                 Case PageType.Setup
                     If FrmSetupLeft Is Nothing Then FrmSetupLeft = New PageSetupLeft
                     CType(FrmSetupLeft.PanItem.Children(SubType), MyListItem).SetChecked(True, True, Stack = PageCurrent)
@@ -1626,31 +1637,36 @@ Public Class FormMain
     End Sub
 
     '左边栏改变
+    Protected Overrides Sub OnDpiChanged(oldDpi As DpiScale, newDpi As DpiScale)
+        MyBase.OnDpiChanged(oldDpi, newDpi)
+        RectLeftBorder.BorderThickness = New Thickness(0, 0, 1 / newDpi.DpiScaleX, 0)
+    End Sub
     Private Sub PanMainLeft_SizeChanged(sender As Object, e As SizeChangedEventArgs) Handles PanMainLeft.SizeChanged
         If Not e.WidthChanged Then Return
         PanMainLeft_Resize(e.NewSize.Width)
     End Sub
     Private Sub PanMainLeft_Resize(NewWidth As Double)
-        Dim Delta As Double = NewWidth - RectLeftBackground.Width
+        Dim Delta As Double = NewWidth - PanLeft.Width
         If Math.Abs(Delta) > 0.1 AndAlso AniControlEnabled = 0 Then
             If PanMain.Opacity < 0.1 Then PanMainLeft.IsHitTestVisible = False '避免左边栏指向背景未能完美覆盖左边栏
             If NewWidth > 0 Then
                 '宽度足够，显示
                 AniStart({
-                    AaWidth(RectLeftBackground, NewWidth - RectLeftBackground.Width, 180,, New AniEaseOutFluent(AniEasePower.ExtraStrong)),
+                    AaWidth(PanLeft, Delta, 180,, New AniEaseOutFluent(AniEasePower.ExtraStrong)),
                     AaOpacity(RectLeftShadow, 1 - RectLeftShadow.Opacity, 180),
                     AaCode(Sub() PanMainLeft.IsHitTestVisible = True, 150)
                 }, "FrmMain LeftChange", True)
             Else
                 '宽度不足，隐藏
                 AniStart({
-                    AaWidth(RectLeftBackground, -RectLeftBackground.Width, 180,, New AniEaseOutFluent),
+                    AaWidth(PanLeft, -PanLeft.Width, 180,, New AniEaseOutFluent),
                     AaOpacity(RectLeftShadow, -RectLeftShadow.Opacity, 180),
                     AaCode(Sub() PanMainLeft.IsHitTestVisible = True, 150)
                 }, "FrmMain LeftChange", True)
             End If
         Else
-            RectLeftBackground.Width = NewWidth
+            PanLeft.Width = NewWidth
+            RectLeftShadow.Opacity = If(NewWidth > 0, 1, 0)
             PanMainLeft.IsHitTestVisible = True
             AniStop("FrmMain LeftChange")
         End If

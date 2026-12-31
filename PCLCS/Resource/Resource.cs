@@ -1,6 +1,22 @@
 namespace PCLCS;
 public static class Resource {
 
+    public static string GetSubFolder(ResourceTypes type) => type switch {
+        ResourceTypes.Mod => "mods\\",
+        ResourceTypes.ResourcePack => "resourcepacks\\",
+        ResourceTypes.Shader => "shaderpacks\\",
+        ResourceTypes.Map => "saves\\",
+        _ => "", // 数据包导航到版本根目录
+    };
+
+    public static ModLoaders ParseModLoaders(IEnumerable<string> names) {
+        var result = ModLoaders.None;
+        foreach (var loader in EnumUtils.GetAllFlags<ModLoaders>()) {
+            if (names.Contains(loader.ToString().Lower())) result |= loader;
+        }
+        return result;
+    }
+
     /// <summary>
     /// 将 CurseForge 的 ModLoaderType 映射为 <see cref="ModLoaders"/> 枚举。
     /// </summary>

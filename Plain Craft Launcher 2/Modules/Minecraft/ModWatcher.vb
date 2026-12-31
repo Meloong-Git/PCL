@@ -101,7 +101,7 @@ Public Module ModWatcher
                         For i = 1 To 3
                             If IsWindowFinished AndAlso IsWindowAppeared AndAlso WindowTitle <> "" AndAlso State = MinecraftState.Running AndAlso Not GameProcess.HasExited Then
                                 Dim RealTitle As String = WindowTitle.Replace("{date}", Date.Now.ToString("yyyy'/'M'/'d")).Replace("{time}", Date.Now.ToString("HH':'mm':'ss"))
-                                SetWindowText(WindowHandle, RealTitle.ToCharArray)
+                                SetWindowText(WindowHandle, RealTitle)
                             End If
                             Thread.Sleep(64)
                         Next
@@ -260,10 +260,19 @@ Public Module ModWatcher
         ''' </summary>
         Private IsWindowFinished As Boolean = False
         Private WindowHandle As IntPtr
+        Private WindowProcessId As Integer
         Private Sub TimerWindow()
             Try
                 If GameProcess.HasExited Then Return
-                If IsWindowFinished AndAlso (WindowHandle = IntPtr.Zero OrElse IsWindow(WindowHandle)) Then Return
+                If IsWindowFinished Then
+                    If WindowHandle = IntPtr.Zero Then Return
+                    Dim Owner As Integer
+                    GetWindowThreadProcessId(WindowHandle, Owner)
+                    If Owner = WindowProcessId AndAlso IsWindowVisible(WindowHandle) Then Return
+                    '游戏重建或隐藏了旧窗口，在同一进程中重新查找
+                    WindowHandle = IntPtr.Zero
+                    IsWindowFinished = False
+                End If
                 '获取全部窗口，检查是否有新增的
                 Dim MinecraftWindow As KeyValuePair(Of IntPtr, String)? = Nothing
                 Try
@@ -278,6 +287,7 @@ Public Module ModWatcher
                 '已找到窗口
                 If Not MinecraftWindowName.StartsWithF("FML") AndAlso Not MinecraftWindowName.StartsWithF("Quilt Loader") Then
                     '已找到 Minecraft 窗口
+                    GetWindowThreadProcessId(MinecraftWindowHandle, WindowProcessId)
                     WindowHandle = MinecraftWindowHandle
                     WatcherLog($"Minecraft 窗口已加载：{MinecraftWindowName}（{MinecraftWindowHandle.ToInt64}）")
                     IsWindowFinished = True
@@ -289,7 +299,8 @@ Public Module ModWatcher
                                 '如果最大化导致屏幕渲染大小不对，那是 MC 的 Bug，不是我的 Bug
                                 '……虽然我很想这样说，但总有人反馈，算了
                                 Thread.Sleep(2000)
-                                ShowWindow(WindowHandle, 3)
+                                If WindowHandle <> MinecraftWindowHandle Then Return
+                                ShowWindow(MinecraftWindowHandle, 3)
                                 WatcherLog($"已最大化 Minecraft 窗口：{MinecraftWindowHandle.ToInt64}")
                             Catch ex As Exception
                                 Logger.Warn(ex, "最大化 Minecraft 窗口时出现错误")
@@ -310,17 +321,16 @@ Public Module ModWatcher
         ''' Nothing 代表未找到。
         ''' </summary>
         Private Function TryGetMinecraftWindow() As KeyValuePair(Of IntPtr, String)?
-            Dim Result = Nothing
+            Dim Result As KeyValuePair(Of IntPtr, String)? = Nothing
             EnumWindows(
-                Sub(hwnd As IntPtr, lParam As Integer)
-                    If Result IsNot Nothing Then Return
+                Function(hwnd As IntPtr, lParam As IntPtr)
                     '检查类名
                     Dim str As New StringBuilder(512)
                     GetClassName(hwnd, str, str.Capacity)
                     Dim ClassName As String = str.ToString
-                    If Not (ClassName = "GLFW30" OrElse ClassName = "SDL_app" OrElse ClassName = "LWJGL" OrElse ClassName = "SunAwtFrame") Then Return
+                    If Not (ClassName = "GLFW30" OrElse ClassName = "SDL_app" OrElse ClassName = "LWJGL" OrElse ClassName = "SunAwtFrame") Then Return True
                     'SDL 会先创建隐藏窗口，待初始化完成后才显示（#9073）
-                    If ClassName = "SDL_app" AndAlso Not IsWindowVisible(hwnd) Then Return
+                    If (ClassName = "SDL_app" OrElse WindowProcessId <> 0) AndAlso Not IsWindowVisible(hwnd) Then Return True
                     '获取窗口标题名
                     str = New StringBuilder(512)
                     GetWindowText(hwnd, str, str.Capacity)
@@ -328,27 +338,28 @@ Public Module ModWatcher
                     '有的 Mod 可以修改窗口标题，所以不能检测是否为 Minecraft 打头，这并不准确
                     '部分版本会搞个 GLFW message window，高版本还有个 Hidden Utility Window，都要反选
                     If String.IsNullOrWhiteSpace(WindowText) OrElse WindowText = "SDL_app" OrElse WindowText = "PopupMessageWindow" OrElse
-                       WindowText.StartsWithF("GLFW") OrElse WindowText.EndsWithF("Hidden Utility Window") Then Return
+                       WindowText.StartsWithF("Minecraft: NeoForge Loading") OrElse WindowText.StartsWithF("GLFW") OrElse WindowText.EndsWithF("Hidden Utility Window") Then Return True
                     '获取窗口关联的进程
                     Dim ProcessId As Integer
                     GetWindowThreadProcessId(hwnd, ProcessId)
+                    If WindowProcessId <> 0 AndAlso ProcessId <> WindowProcessId Then Return True
                     Try
-                        If Process.GetProcessById(ProcessId).StartTime < GameProcess.StartTime Then Return '需要是此后启动的进程
+                        If Process.GetProcessById(ProcessId).StartTime < GameProcess.StartTime Then Return True '需要是此后启动的进程
                     Catch ex As Exception
                         Logger.Warn(ex, "枚举 Minecraft 窗口进程失败")
-                        Return
+                        Return True
                     End Try
                     '返回
                     Result = New KeyValuePair(Of IntPtr, String)(hwnd, WindowText)
-                End Sub, 0)
+                    Return False
+                End Function, IntPtr.Zero)
             Return Result
         End Function
-        Private Delegate Sub EnumWindowsSub(hwnd As IntPtr, lParam As Integer)
-        Private Declare Function EnumWindows Lib "user32" (hWnd As EnumWindowsSub, lParam As Integer) As Boolean
-        Private Declare Function GetClassName Lib "user32" Alias "GetClassNameA" (hWnd As Integer, str As StringBuilder, maxCount As Integer) As Integer
-        Private Declare Function GetWindowText Lib "user32" Alias "GetWindowTextA" (hWnd As Integer, str As StringBuilder, maxCount As Integer) As Integer
-        Private Declare Function SetWindowText Lib "user32" Alias "SetWindowTextA" (hWnd As IntPtr, str As String) As Boolean
-        Private Declare Function IsWindow Lib "user32" (hWnd As IntPtr) As Boolean
+        Private Delegate Function EnumWindowsCallback(hwnd As IntPtr, lParam As IntPtr) As Boolean
+        Private Declare Function EnumWindows Lib "user32" (Callback As EnumWindowsCallback, lParam As IntPtr) As Boolean
+        Private Declare Function GetClassName Lib "user32" Alias "GetClassNameA" (hWnd As IntPtr, str As StringBuilder, maxCount As Integer) As Integer
+        Private Declare Function GetWindowText Lib "user32" Alias "GetWindowTextA" (hWnd As IntPtr, str As StringBuilder, maxCount As Integer) As Integer
+        Private Declare Unicode Function SetWindowText Lib "user32" Alias "SetWindowTextW" (hWnd As IntPtr, str As String) As Boolean
         Private Declare Function ShowWindow Lib "user32" (hWnd As IntPtr, cmdWindow As UInteger) As Boolean
         Private Declare Function IsWindowVisible Lib "user32" (hWnd As IntPtr) As Boolean
         Private Declare Function GetWindowThreadProcessId Lib "user32" (hWnd As IntPtr, ByRef lpdwProcessId As Integer) As Integer

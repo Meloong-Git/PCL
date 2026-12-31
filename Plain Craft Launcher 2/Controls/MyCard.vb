@@ -3,7 +3,8 @@ Public Class MyCard
     '控件
     Inherits Grid
     Private ReadOnly MainGrid As Grid
-    Public ReadOnly Property MainChrome As MyDropShadow
+    Public ReadOnly Property MainShadow As MyDropShadow
+    Private ReadOnly AmbientShadow As MyDropShadow
     Private ReadOnly MainBorder As Border
     Public Property BorderChild As UIElement
         Get
@@ -23,6 +24,7 @@ Public Class MyCard
             _MainTextBlock = value
         End Set
     End Property
+    Friend Const SwapLogoData As String = "M2,4 l-2,2 10,10 10,-10 -2,-2 -8,8 -8,-8 z"
     Private _MainSwap As Shapes.Path
     Public Property MainSwap As Shapes.Path
         Get
@@ -43,10 +45,11 @@ Public Class MyCard
     End Property
     Public Property CornerRadius As CornerRadius
         Get
-            Return MainChrome.CornerRadius
+            Return MainShadow.CornerRadius
         End Get
         Set(value As CornerRadius)
-            MainChrome.CornerRadius = value
+            MainShadow.CornerRadius = value
+            AmbientShadow.CornerRadius = value
             MainBorder.CornerRadius = value
         End Set
     End Property
@@ -63,14 +66,29 @@ Public Class MyCard
 
     'UI 建立
     Public Sub New()
-        MainChrome = New MyDropShadow With {
-            .Margin = New Thickness(-3, -3, -3, -3 - GetWPFSize(1)), .ShadowRadius = 3, .Opacity = DropShadowIdleOpacity, .CornerRadius = New CornerRadius(5)}
-        MainChrome.SetResourceReference(MyDropShadow.ColorProperty, "ColorObject1")
-        Children.Insert(0, MainChrome)
-        MainBorder = New Border With {.Background = New SolidColorBrush(Color.FromArgb(245, 255, 255, 255)), .CornerRadius = New CornerRadius(5), .IsHitTestVisible = False}
+        AmbientShadow = New MyDropShadow With {.Margin = New Thickness(-10, -7, -10, -13), .ShadowRadius = 10, .Opacity = 0.022, .IsHitTestVisible = False}
+        MainShadow = New MyDropShadow With {.Margin = New Thickness(-1.5, 0, -1.5, -3), .ShadowRadius = 1.5, .Opacity = 0.033}
+        AmbientShadow.SetResourceReference(MyDropShadow.ColorProperty, "ColorObject1")
+        MainShadow.SetResourceReference(MyDropShadow.ColorProperty, "ColorObject1")
+        Dim ShadowGrid As New Grid
+        ShadowGrid.Children.Add(AmbientShadow)
+        ShadowGrid.Children.Add(MainShadow)
+        Children.Insert(0, ShadowGrid)
+        Dim Fill As New LinearGradientBrush(Colors.White, Color.FromArgb(245, 254, 254, 254), New Point(0, 0), New Point(0, 1.5)) With {.MappingMode = BrushMappingMode.Absolute}
+        Fill.Freeze()
+        MainBorder = New Border With {
+            .Background = Fill,
+            .BorderThickness = New Thickness(1 / VisualTreeHelper.GetDpi(Me).DpiScaleX),
+            .UseLayoutRounding = True, .SnapsToDevicePixels = True, .IsHitTestVisible = False}
+        MainBorder.SetResourceReference(Border.BorderBrushProperty, "ColorBrushCardBorder")
+        CornerRadius = New CornerRadius(12)
         Children.Insert(1, MainBorder)
         MainGrid = New Grid
         Children.Add(MainGrid)
+    End Sub
+    Protected Overrides Sub OnDpiChanged(oldDpi As DpiScale, newDpi As DpiScale)
+        MyBase.OnDpiChanged(oldDpi, newDpi)
+        MainBorder.BorderThickness = New Thickness(1 / newDpi.DpiScaleX)
     End Sub
     Private IsLoad As Boolean = False
     Private Sub Init() Handles Me.Loaded
@@ -85,7 +103,7 @@ Public Class MyCard
         End If
         If CanSwap OrElse SwapControl IsNot Nothing Then
             If SwapControl Is Nothing AndAlso Children.Count > 3 Then SwapControl = Children(3)
-            MainSwap = New Shapes.Path With {.HorizontalAlignment = HorizontalAlignment.Right, .Stretch = Stretch.Uniform, .Height = 6, .Width = 10, .VerticalAlignment = VerticalAlignment.Top, .Margin = New Thickness(0, 17, 16, 0), .Data = New GeometryConverter().ConvertFromString("M2,4 l-2,2 10,10 10,-10 -2,-2 -8,8 -8,-8 z"), .RenderTransform = New RotateTransform(180), .RenderTransformOrigin = New Point(0.5, 0.5)}
+            MainSwap = New Shapes.Path With {.HorizontalAlignment = HorizontalAlignment.Right, .Stretch = Stretch.Uniform, .Height = 6, .Width = 10, .VerticalAlignment = VerticalAlignment.Top, .Margin = New Thickness(0, 17, 16, 0), .Data = Geometry.Parse(SwapLogoData), .RenderTransform = New RotateTransform(180), .RenderTransformOrigin = New Point(0.5, 0.5)}
             MainSwap.SetResourceReference(Shapes.Path.FillProperty, "ColorBrush1")
             MainGrid.Children.Add(MainSwap)
         End If
@@ -135,30 +153,20 @@ Public Class MyCard
     End Sub
 
     '动画
-    Private Const DropShadowIdleOpacity As Double = 0.07
-    Private Const DropShadowHoverOpacity As Double = 0.4
     Public Property HasMouseAnimation As Boolean = True
     Private Sub MyCard_MouseEnter(sender As Object, e As MouseEventArgs) Handles Me.MouseEnter
         If Not HasMouseAnimation Then Return
         Dim AniList As New List(Of AniData)
         If Not IsNothing(MainTextBlock) Then AniList.Add(AaColor(MainTextBlock, TextBlock.ForegroundProperty, "ColorBrush2", 90))
         If Not IsNothing(MainSwap) Then AniList.Add(AaColor(MainSwap, Shapes.Path.FillProperty, "ColorBrush2", 90))
-        AniList.AddRange({
-            AaColor(MainChrome, MyDropShadow.ColorProperty, "ColorObject4", 90),
-            AaOpacity(MainChrome, DropShadowHoverOpacity - MainChrome.Opacity, 90)
-        })
-        AniStart(AniList, "MyCard Mouse " & Uuid)
+        If AniList.Count > 0 Then AniStart(AniList, "MyCard Mouse " & Uuid)
     End Sub
     Private Sub MyCard_MouseLeave(sender As Object, e As MouseEventArgs) Handles Me.MouseLeave
         If Not HasMouseAnimation Then Return
         Dim AniList As New List(Of AniData)
         If Not IsNothing(MainTextBlock) Then AniList.Add(AaColor(MainTextBlock, TextBlock.ForegroundProperty, "ColorBrush1", 90))
         If Not IsNothing(MainSwap) Then AniList.Add(AaColor(MainSwap, Shapes.Path.FillProperty, "ColorBrush1", 90))
-        AniList.AddRange({
-            AaColor(MainChrome, MyDropShadow.ColorProperty, "ColorObject1", 90),
-            AaOpacity(MainChrome, DropShadowIdleOpacity - MainChrome.Opacity, 90)
-        })
-        AniStart(AniList, "MyCard Mouse " & Uuid)
+        If AniList.Count > 0 Then AniStart(AniList, "MyCard Mouse " & Uuid)
     End Sub
 
 #Region "高度改变动画"

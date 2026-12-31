@@ -306,7 +306,7 @@ Public Class PageDownloadModify
         OriginalName = Task.Input.Name
         CustomLogo = Nothing
         If ReadIni(Task.Input.PathVersion & "PCL\Setup.ini", "LogoCustom", False) Then
-            CustomLogo = If(Task.Input.Logo.EndsWithF("PCL\Logo.png"), Task.Input.PathVersion & "PCL\Logo.png", Task.Input.Logo)
+            CustomLogo = Task.Input.LogoPath
         End If
         Dim Item = McDownloadListItem(VanillaData, Nothing, False).Init()
         VanillaName = Item.Title
@@ -317,7 +317,7 @@ Public Class PageDownloadModify
         TextSelectName.ValidateRules = New ObjectModel.Collection(Of Validate) From {
             New ValidateFolderName(McFolderSelected & "versions", IgnoreList:=New List(Of String) From {OriginalName})}
         '修改页 UI
-        CardMinecraft.Visibility = If(Not HasDeveloperKey, Visibility.Collapsed, Visibility.Visible)
+        CardMinecraft.Visibility = If(CanDownloadMc, Visibility.Visible, Visibility.Collapsed)
         BtnBack.Visibility = Visibility.Collapsed
         ImgLogo.Margin = New Thickness(15, 15, 0, 0)
         TextSelectName.Margin = New Thickness(56, 16, 16, 0)

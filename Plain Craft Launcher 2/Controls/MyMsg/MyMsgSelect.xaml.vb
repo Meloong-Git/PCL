@@ -19,6 +19,10 @@ Public Class MyMsgSelect
             Btn2.Text = Converter.Button2
             Btn2.Visibility = If(Converter.Button2 = "", Visibility.Collapsed, Visibility.Visible)
             ShapeLine.StrokeThickness = GetWPFSize(1)
+            If TypeOf Converter.Content Is Action(Of MyMsgSelect) Then
+                DirectCast(Converter.Content, Action(Of MyMsgSelect))(Me)
+                Return
+            End If
             '添加选择控件
             Btn1.IsEnabled = False
             For Each Content In Converter.Content
@@ -78,17 +82,29 @@ Public Class MyMsgSelect
         }, "MyMsgBox " & Uuid)
     End Sub
 
+    Public Property Confirm As Action
+    Public Property GoBack As Action
     Public Sub Btn1_Click() Handles Btn1.Click
-        If MyConverter.IsExited OrElse SelectedIndex = -1 Then Return
+        If MyConverter.IsExited OrElse Not Btn1.IsEnabled Then Return
+        If Confirm IsNot Nothing Then
+            Confirm.Invoke()
+            Return
+        End If
+        If SelectedIndex <> -1 Then Finish(SelectedIndex)
+    End Sub
+    Public Sub Finish(Result As Integer?)
+        If MyConverter.IsExited Then Return
         MyConverter.IsExited = True
-        MyConverter.Result = SelectedIndex
+        MyConverter.Result = Result
         Close()
     End Sub
     Public Sub Btn2_Click() Handles Btn2.Click
         If MyConverter.IsExited Then Return
-        MyConverter.IsExited = True
-        MyConverter.Result = Nothing
-        Close()
+        If GoBack Is Nothing Then
+            Finish(Nothing)
+        Else
+            GoBack.Invoke()
+        End If
     End Sub
 
     Private SelectedIndex As Integer = -1

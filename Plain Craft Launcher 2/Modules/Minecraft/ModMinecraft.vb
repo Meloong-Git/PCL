@@ -302,6 +302,13 @@ Public Module ModMinecraft
         ''' 显示的版本图标。
         ''' </summary>
         Public Logo As String
+        Public ReadOnly Property LogoPath As String
+            Get
+                If Logo = "" Then Load() '启动页恢复上次选择时只调用了 Check
+                '移动实例后，配置中保存的绝对路径可能失效，因此按当前实例目录查找自定义图标
+                Return If(Logo.EndsWithF("PCL\Logo.png"), PathVersion & "PCL\Logo.png", Logo)
+            End Get
+        End Property
         ''' <summary>
         ''' 是否为收藏的版本。
         ''' </summary>
@@ -807,11 +814,7 @@ ExitDataLoad:
                 End If
                 'Logo
                 Try
-                    If Logo.EndsWithF("PCL\Logo.png") Then
-                        NewItem.Logo = PathVersion & "PCL\Logo.png" '修复老版本中，存储的自定义 Logo 使用完整路径，导致移动后无法加载的 Bug
-                    Else
-                        NewItem.Logo = Logo
-                    End If
+                    NewItem.Logo = LogoPath
                 Catch ex As Exception
                     Logger.Error(ex, "加载版本图标失败", LogBehavior.Toast)
                     NewItem.Logo = "pack://application:,,,/images/Blocks/RedstoneBlock.png"

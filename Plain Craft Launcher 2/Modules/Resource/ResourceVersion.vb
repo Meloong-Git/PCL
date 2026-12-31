@@ -39,10 +39,15 @@ Public Class ResourceVersion
     ''' 所有支持的 Mod 加载器列表。可能为 <see cref="ModLoaders.None"/>。
     ''' </summary>
     Public ModLoaders As ModLoaders = ModLoaders.None
+    Friend LoaderUnmarked As Boolean '平台未标注且无法从扩展名识别，供手动选择
     ''' <summary>
     ''' 支持的游戏版本列表。类型包括："26.1.5"，"26.1"，"26.1 预览版"，"1.18.5"，"1.18"，"1.18 预览版"，"21w15a"，"未知版本"。
     ''' </summary>
     Public GameVersions As List(Of String)
+    ''' <summary>
+    ''' 筛选文件时使用的游戏版本号列表。与 <see cref="GameVersions"/> 不同，保留各个预览版的原始版本号。
+    ''' </summary>
+    Public FileGameVersions As List(Of String)
 
     ''' <summary>
     ''' 发布状态。
@@ -98,14 +103,30 @@ Public Class ResourceVersion
     ''' </summary>
     Public Size As Integer = -1
     ''' <summary>
-    ''' 作为该版本依赖项的项目 ID。
-    ''' 它们可能没有加载，在加载后会添加到 Dependencies 中（主要是因为 Modrinth 返回的是字符串 ID 而非 Slug，导致 Project.Id 查询不到）。
-    ''' </summary>
-    Private RawDependencies As New List(Of String)
-    ''' <summary>
-    ''' 作为该版本依赖项的项目 ID。
+    ''' 已获取项目信息、可在详情页展示的前置 ID。
     ''' </summary>
     Public Dependencies As New List(Of String)
+    ''' <summary>
+    ''' 该版本的必需前置。键为前置项目 ID，值为作者指定的文件 ID，未指定文件时为 Nothing。
+    ''' </summary>
+    Public ReadOnly Required As New Dictionary(Of String, String)
+    ''' <summary>
+    ''' 判断文件是否符合指定的资源类型。选择全部类型时排除服务端插件，选择光影包或资源包时不限制文件类型。
+    ''' </summary>
+    Public Function MatchesType(Type As ResourceTypes) As Boolean
+        If Type = ResourceTypes.Any Then Return ResourceType <> ResourceTypes.Plugin
+        '原版光影也能以资源包格式发布（#6473）
+        Return ResourceType = Type OrElse Type = ResourceTypes.Shader OrElse Type = ResourceTypes.ResourcePack
+    End Function
+    ''' <summary>
+    ''' 判断文件是否同时满足游戏版本和加载器的筛选条件。每项条件选了多个值时，匹配其中任意一个即可。
+    ''' </summary>
+    ''' <param name="Games">要匹配的游戏版本号。空数组表示不限版本。</param>
+    ''' <param name="Loaders">要匹配的 Mod 加载器。<see cref="ModLoaders.None"/> 表示不限加载器。</param>
+    Public Function Matches(Games As String(), Loaders As ModLoaders) As Boolean
+        Return (Not Games.Any OrElse FileGameVersions.Intersect(Games, StringComparer.OrdinalIgnoreCase).Any) AndAlso
+            (Loaders = ModLoaders.None OrElse (ModLoaders And Loaders) <> 0)
+    End Function
 
     '初始化
 
@@ -116,6 +137,7 @@ Public Class ResourceVersion
         Dim Result As New ResourceVersion
         With Result
             .ResourceType = ExpectedResourceType
+            Dim Unmarked As Boolean
             If Data.ContainsKey("gameId") Then
 #Region "CurseForge"
                 '简单信息
@@ -138,30 +160,21 @@ Public Class ResourceVersion
                 .DownloadUrls = .DownloadUrls.Distinct.ToList '最终去重
                 'Dependencies
                 If Data.ContainsKey("dependencies") Then
-                    .RawDependencies = Data("dependencies").
-                            Where(Function(d) d("relationType").ToObject(Of Integer) = 3 AndAlso '种类为依赖
-                                              d("modId").ToObject(Of Integer) <> 306612 AndAlso d("modId").ToObject(Of Integer) <> 634179). '排除 Fabric API 和 Quilt API
-                            Select(Function(d) d("modId").ToString).ToList
+                    For Each Dependency In Data("dependencies")
+                        If Dependency("relationType").ToObject(Of Integer) = 3 Then .Required(Dependency("modId").ToString) = Nothing
+                    Next
                 End If
                 'GameVersions
                 Dim RawVersions As List(Of String) = Data("gameVersions").Select(Function(t) t.ToString.Trim.Lower).ToList
-                .GameVersions = RawVersions.
-                        Where(Function(v) McVersion.IsStandardFormat(v)).
-                        Select(Function(v) v.Replace("-snapshot", " 预览版")).
-                        Distinct.ToList
-                If .GameVersions.IsSingle Then
-                    .GameVersions = .GameVersions.ToList
-                ElseIf .GameVersions.Count > 1 Then
-                    .GameVersions = .GameVersions.SortByComparison(AddressOf McUtils.CompareVersionGE).ToList
-                    If .ResourceType = ResourceTypes.ModPack Then .GameVersions = { .GameVersions(0)}.ToList '整合包理应只 “支持” 一个版本
-                Else
-                    .GameVersions = New List(Of String) From {"未知版本"}
-                End If
+                .FileGameVersions = RawVersions.Where(Function(v) McVersion.IsStandardFormat(v) OrElse v.RegexCheck("^[0-9]{2}w[0-9]{2}[a-z]$")).ToList
+                .GameVersions = .FileGameVersions.Where(Function(v) v.Contains(".")).
+                    Select(Function(v) v.Replace("-snapshot", " 预览版")).Distinct.ToList
                 'ModLoaders
-                .ModLoaders = ModLoaders.None
-                For Each Loader In EnumUtils.GetAllFlags(Of ModLoaders)()
-                    If RawVersions.Contains(Loader.ToString.Lower) Then .ModLoaders = .ModLoaders Or Loader
-                Next
+                .ModLoaders = Resource.ParseModLoaders(RawVersions)
+                'CurseForge 的加载器标签（68441）也包括 PCL 不支持的 Rift 等
+                Unmarked = If(Data("sortableGameVersions")?.Any(),
+                    Not Data("sortableGameVersions").Any(Function(v) v.Value(Of Integer)("gameVersionTypeId") = 68441),
+                    RawVersions.All(Function(v) .FileGameVersions.Contains(v) OrElse v = "client" OrElse v = "server"))
 #End Region
             Else
 #Region "Modrinth"
@@ -173,50 +186,50 @@ Public Class ResourceVersion
                 .ReleaseType = If(Data("version_type").ToString = "release", ReleaseTypes.Release, If(Data("version_type").ToString = "beta", ReleaseTypes.Beta, ReleaseTypes.Alpha))
                 .DownloadCount = Data("downloads")
                 If CType(Data("files"), JArray).Any() Then '可能为空
-                    Dim File As JToken = Data("files")(0)
+                    Dim File = If(Data("files").FirstOrDefault(Function(f) f.Value(Of Boolean)("primary")), Data("files")(0))
                     .FileName = File("filename")
                     .DownloadUrls = New List(Of String) From {File("url"), DlSourceModGet(File("url"))}.Distinct.ToList '同时添加了镜像源
                     .Size = File("size")
                     .Hash = File("hashes")("sha1")?.ToString.Lower()
                 End If
                 '类别与 Loaders
-                '结果可能混杂着 Mod、数据包和服务端插件
+                '结果可能混杂着 Mod、数据包和服务端插件（#8377）
                 Dim RawLoaders As List(Of String) = Data("loaders").Select(Function(v) v.ToString).ToList
-                .ModLoaders = ModLoaders.None
-                For Each Loader As ModLoaders In EnumUtils.GetAllFlags(Of ModLoaders)()
-                    If RawLoaders.Contains(Loader.ToString.Lower) Then .ModLoaders = .ModLoaders Or Loader
-                Next
+                .ModLoaders = Resource.ParseModLoaders(RawLoaders)
+                Unmarked = Not RawLoaders.Any
                 If .ResourceType.HasFlagF(ResourceTypes.Mod) OrElse .ResourceType.HasFlagF(ResourceTypes.DataPack) Then
                     If RawLoaders.Intersect({"bukkit", "folia", "paper", "purpur", "spigot"}).Any() Then .ResourceType = ResourceTypes.Plugin 'Veinminer Enchantment 同时支持服务端与 Fabric
                     If RawLoaders.Contains("datapack") Then .ResourceType = ResourceTypes.DataPack
-                    If .ModLoaders.Flags().Any() Then .ResourceType = ResourceTypes.Mod
-                Else
-                    '使用传入的类别，不作修改（#8377）
+                    If .ModLoaders <> ModLoaders.None Then .ResourceType = ResourceTypes.Mod
+                ElseIf .ResourceType = ResourceTypes.Shader AndAlso RawLoaders.Contains("vanilla") Then
+                    .ResourceType = ResourceTypes.ResourcePack '原版光影作为资源包加载
                 End If
                 'Dependencies
                 If Data.ContainsKey("dependencies") Then
-                    .RawDependencies = Data("dependencies").
-                            Where(Function(d) d("dependency_type") = "required" AndAlso '种类为依赖
-                                              d("project_id") <> "P7dR8mSH" AndAlso d("project_id") <> "qvIfYCYJ" AndAlso '排除 Fabric API 和 Quilt API
-                                              d("project_id").ToString.Length > 0). '有时候真的会空……
-                            Select(Function(d) d("project_id").ToString).ToList
+                    For Each Dependency In Data("dependencies")
+                        Dim ProjectId = CStr(Dependency("project_id"))
+                        If Dependency("dependency_type") = "required" AndAlso ProjectId <> "" Then .Required(ProjectId) = CStr(Dependency("version_id"))
+                    Next
                 End If
                 'GameVersions
-                Dim RawVersions As List(Of String) = Data("game_versions").Select(Function(t) t.ToString.Trim.Lower).ToList
-                .GameVersions = RawVersions.Where(Function(v) v.Contains(".")).
-                                               Select(Function(v) If(v.Contains("-"), v.BeforeFirst("-") & " 预览版", If(v.StartsWithF("b1."), "远古版本", v))).
-                                               Distinct.ToList
-                If .GameVersions.IsSingle Then
-                    '无需处理
-                ElseIf .GameVersions.Count > 1 Then
-                    .GameVersions = .GameVersions.SortByComparison(AddressOf McUtils.CompareVersionGE).ToList
-                    If .ResourceType = ResourceTypes.ModPack Then .GameVersions = New List(Of String) From { .GameVersions(0)} '整合包理应只 “支持” 一个版本
-                ElseIf RawVersions.Any(Function(v) v.RegexCheck("[0-9]{2}w[0-9]{2}[a-z]")) Then
-                    .GameVersions = RawVersions.Where(Function(v) v.RegexCheck("[0-9]{2}w[0-9]{2}[a-z]")).ToList
-                Else
-                    .GameVersions = New List(Of String) From {"未知版本"}
-                End If
+                .FileGameVersions = Data("game_versions").Select(Function(t) t.ToString.Trim.Lower).ToList
+                .GameVersions = .FileGameVersions.Where(Function(v) v.Contains(".")).
+                    Select(Function(v) If(v.Contains("-"), v.BeforeFirst("-") & " 预览版", If(v.StartsWithF("b1."), "远古版本", v))).Distinct.ToList
 #End Region
+            End If
+            If .ResourceType = ResourceTypes.Mod AndAlso .ModLoaders = ModLoaders.None AndAlso Unmarked Then
+                If .FileName?.EndsWithF(".litemod", True) Then
+                    .ModLoaders = ModLoaders.LiteLoader
+                Else
+                    .LoaderUnmarked = True
+                End If
+            End If
+            If .GameVersions.Count > 1 Then
+                .GameVersions = .GameVersions.SortByComparison(AddressOf McUtils.CompareVersionGE).ToList
+                If .ResourceType = ResourceTypes.ModPack Then .GameVersions = New List(Of String) From { .GameVersions(0)} '整合包只显示一个版本
+            ElseIf Not .GameVersions.Any Then
+                .GameVersions = .FileGameVersions.Where(Function(v) v.RegexCheck("[0-9]{2}w[0-9]{2}[a-z]")).ToList
+                If Not .GameVersions.Any Then .GameVersions.Add("未知版本")
             End If
         End With
         Return Result
@@ -226,9 +239,10 @@ Public Class ResourceVersion
     ''' </summary>
     Public Shared Function FromProjectId(ProjectId As String, Platform As ResourcePlatforms, Optional LoadDependencies As Boolean = True) As List(Of ResourceVersion)
         If Not Platform.Flags.IsSingle Then Throw New ArgumentException($"必须指定单一平台，当前值为 {Platform}")
-        Dim TargetProject = ResourceProject.FromProjectId(ProjectId, Platform)
         '获取项目对象的文件列表
-        If Not ProjectFilesCache.ContainsKey(ProjectId) Then
+        Dim Result = ProjectFilesCache.GetOrDefault(ProjectId)
+        If Result Is Nothing Then
+            Dim TargetProject = ResourceProject.FromProjectId(ProjectId, Platform)
             Logger.Info($"开始获取项目版本列表：{ProjectId}")
             Dim ResultJsonArray As JArray = Nothing
             If Platform = ResourcePlatforms.CurseForge Then
@@ -236,12 +250,6 @@ Public Class ResourceVersion
                     Dim ResultJson As JObject = DlModRequest($"https://api.curseforge.com/v1/mods/{ProjectId}/files?pageSize=" &
                     (10000 + RetryCount)) '每次重试多请求一个文件，以避免触发 CDN 缓存
                     'HMCL 一次性请求了 10000 个文件，虽然不知道会不会出问题但先这样吧……（#5522）
-                    '之前只请求一部分文件的方法备份如下：
-                    'If TargetProject.Type = CompType.Mod Then 'Mod 使用每个版本最新的文件
-                    '    ResultJsonArray = DlModRequest("https://api.curseforge.com/v1/mods/files", HttpMethod.Post, "{""fileIds"": [" & Join(TargetProject.CurseForgeFileIds, ",") & "]}", "application/json")("data")
-                    'Else '否则使用全部文件
-                    '    ResultJsonArray = DlModRequest($"https://api.curseforge.com/v1/mods/{ProjectId}/files?pageSize=999")("data")
-                    'End If
                     If ResultJson("pagination")("resultCount").ToObject(Of Integer) = ResultJson("pagination")("totalCount").ToObject(Of Integer) Then
                         ResultJsonArray = ResultJson("data")
                         Exit For
@@ -256,22 +264,20 @@ Public Class ResourceVersion
             Else 'Modrinth
                 ResultJsonArray = DlModRequest($"https://api.modrinth.com/v2/project/{ProjectId}/version?include_changelog=false")
             End If
-            ProjectFilesCache(ProjectId) = ResultJsonArray.Select(Function(a) FromPlatformJson(a, TargetProject.Types)).
+            Result = ResultJsonArray.Select(Function(a) FromPlatformJson(a, TargetProject.Types)).
                 Where(Function(a) a.DownloadAvailable).
                 DistinctBy(Function(a) a.Id).ToList 'CurseForge 可能会重复返回相同项（#1330）
+            ProjectFilesCache(ProjectId) = Result
         End If
-        Dim Result As List(Of ResourceVersion) = ProjectFilesCache(ProjectId)
         If Not LoadDependencies Then Return Result
-        '加载前置信息
-        Dim Dependencies As List(Of String) = Result.SelectMany(Function(f) f.RawDependencies).Distinct().ToList
+        '详情页不显示 Fabric API、Quilt API 和项目本身
+        Dim Dependencies = Result.SelectMany(Function(f) f.Required.Keys).
+            Except(If(Platform = ResourcePlatforms.CurseForge, {"306612", "634179", ProjectId}, {"P7dR8mSH", "qvIfYCYJ", ProjectId})).ToList
         If Dependencies.Any Then
             Logger.Info($"项目 {ProjectId} 中需要加载的前置：{Dependencies.Join("，")}")
-            For Each DependencyProject In ResourceProject.FromProjectIds(Dependencies, TargetProject.Platform)
-                For Each File In Result
-                    If File.RawDependencies.Contains(DependencyProject.Id) AndAlso DependencyProject.Id <> ProjectId AndAlso Not File.Dependencies.Contains(DependencyProject.Id) Then
-                        File.Dependencies.Add(DependencyProject.Id)
-                    End If
-                Next
+            Dim Loaded As New HashSet(Of String)(ResourceProject.FromProjectIds(Dependencies, Platform).Select(Function(p) p.Id))
+            For Each File In Result
+                File.Dependencies = File.Required.Keys.Where(Function(id) Loaded.Contains(id)).ToList
             Next
         End If
         Return Result
@@ -279,7 +285,7 @@ Public Class ResourceVersion
     ''' <summary>
     ''' 项目 ID 对应的版本信息的缓存。不会保存到文件。
     ''' </summary>
-    Protected Friend Shared ProjectFilesCache As New Dictionary(Of String, List(Of ResourceVersion))
+    Protected Friend Shared ProjectFilesCache As New ConcurrentDictionary(Of String, List(Of ResourceVersion))
 
     '序列化
 
@@ -302,8 +308,6 @@ Public Class ResourceVersion
             If Data.ContainsKey("Size") Then .Size = Data("Size").ToObject(Of Integer)
             If Data.ContainsKey("Hash") Then .Hash = Data("Hash").ToString
             If Data.ContainsKey("GameVersions") Then .GameVersions = Data("GameVersions").ToObject(Of List(Of String))
-            If Data.ContainsKey("RawDependencies") Then .RawDependencies = Data("RawDependencies").ToObject(Of List(Of String))
-            If Data.ContainsKey("Dependencies") Then .Dependencies = Data("Dependencies").ToObject(Of List(Of String))
         End With
         Return Result
     End Function
@@ -326,8 +330,6 @@ Public Class ResourceVersion
             If DownloadUrls IsNot Nothing Then .Add("DownloadUrls", New JArray(DownloadUrls))
             If Hash IsNot Nothing Then .Add("Hash", Hash)
             If Size >= 0 Then .Add("Size", Size)
-            .Add("RawDependencies", New JArray(RawDependencies))
-            .Add("Dependencies", New JArray(Dependencies))
         End With
         Return Result
     End Function
@@ -335,45 +337,68 @@ Public Class ResourceVersion
     '杂项
 
     ''' <summary>
+    ''' 获取版本列表中的标题。指定使用文件名或版本名称为空时，使用去掉常见扩展名的文件名。
+    ''' </summary>
+    Public Function GetListTitle(UseFileName As Boolean) As String
+        Return If(UseFileName OrElse Display = "", FileName, Display).BeforeLastOfAny({".zip", ".jar", ".mrpack", ".litemod"}, True)
+    End Function
+    Public Const RowHeight As Integer = 42
+    ''' <summary>
+    ''' 为资源详情页或文件选择窗口创建版本列表项。
+    ''' </summary>
+    ''' <param name="IsBadDisplay">版本名称重复等情况下，是否改用文件名作为标题。</param>
+    ''' <param name="ForPicker">是否创建供用户单选的列表项。默认为详情页的可点击列表项。</param>
+    Public Function CreateListItem(IsBadDisplay As Boolean, Optional ForPicker As Boolean = False) As MyListItem
+        Dim Row As New MyListItem With {
+            .SnapsToDevicePixels = True, .Height = RowHeight, .Tag = Me,
+            .Type = If(ForPicker, MyListItem.CheckType.RadioBox, MyListItem.CheckType.Clickable),
+            .Title = GetListTitle(IsBadDisplay), .Logo = $"{PathImage}ReleaseTypes/{ReleaseType}.png"}
+        Dim Info As New List(Of String)
+        If ModLoaders <> ModLoaders.None Then Info.Add(ModLoaders.Flags.Join("、"c))
+        If ForPicker AndAlso LoaderUnmarked Then Info.Add("未知加载器")
+        Dim Name = PathUtils.GetFileNameWithoutExtension(FileName)
+        If Row.Title <> Name Then Info.Add(Name)
+        Dim Prefix = Info.Join("，"c)
+        If Not ForPicker Then
+            If Dependencies.Any Then Info.Add($"{Dependencies.Count} 项前置")
+            If GameVersions.All(Function(v) Not v.Contains(".") OrElse {"w", "snapshot", "rc", "pre", "experimental", "-"}.Any(Function(s) v.ContainsIgnoreCase(s))) Then Info.Add($"游戏版本 {GameVersions.Join("、"c)}")
+            If DownloadCount > 0 Then Info.Add($"下载 {If(DownloadCount > 100000, Math.Round(DownloadCount / 10000) & " 万", DownloadCount.ToString() + " ")}次") 'CurseForge 的下载次数经常错误地返回 0
+        End If
+        Info.Add($"更新于 {StringUtils.FormatTimeSpan(ReleaseDate - Date.Now, False)}")
+        If ReleaseType <> ReleaseTypes.Release Then Info.Add(If(ForPicker, ReleaseType.ToString & " 版", ReleaseTypeDisplay))
+        Row.Info = Info.Join("，"c)
+        If ForPicker AndAlso Prefix <> "" Then
+            '长文件名或版本列表优先省略，保留更新时间和测试类型
+            Dim Detail As New DockPanel With {.IsHitTestVisible = False, .HorizontalAlignment = HorizontalAlignment.Left}
+            Grid.SetColumn(Detail, 3)
+            Grid.SetRow(Detail, 2)
+            Row.Children.Remove(Row.LabInfo)
+            Row.LabInfo.Text = Prefix
+            Dim Tail As New TextBlock With {.Text = Row.Info.Substring(Prefix.Length), .FontSize = 12, .Opacity = Row.LabInfo.Opacity}
+            DockPanel.SetDock(Tail, Dock.Right)
+            Detail.Children.Add(Tail)
+            Detail.Children.Add(Row.LabInfo)
+            Row.Children.Add(Detail)
+        End If
+        Return Row
+    End Function
+    ''' <summary>
     ''' 转为列表项。
     ''' </summary>
     Public Function ToListItem(ClickHandler As MyListItem.ClickEventHandler, Optional SaveAsButtonHandler As MyIconButton.ClickEventHandler = Nothing,
                                Optional IsBadDisplay As Boolean = False) As MyVirtualizingElement(Of MyListItem)
         Return New MyVirtualizingElement(Of MyListItem)(
         Function()
-            Dim Result As New MyListItem
-            With Result
-
-                '基础属性
-                .SnapsToDevicePixels = True
-                .Height = 42
-                .Type = MyListItem.CheckType.Clickable
-                .Tag = Me
-                .Title = If(IsBadDisplay, FileName, Display).BeforeLastOfAny({".zip", ".jar", ".mrpack", ".litemod"}, True)
-                .Logo = $"{PathImage}ReleaseTypes/{ReleaseType}.png"
-                AddHandler .Click, ClickHandler
-                '描述
-                .Info =
-                Iterator Function()
-                    If ModLoaders <> ModLoaders.None Then Yield ModLoaders.Flags.Join("、"c)
-                    If .Title <> PathUtils.GetFileNameWithoutExtension(FileName) Then Yield PathUtils.GetFileNameWithoutExtension(FileName)
-                    If Dependencies.Any Then Yield $"{Dependencies.Count} 项前置"
-                    If GameVersions.All(Function(v) Not v.Contains(".") OrElse {"w", "snapshot", "rc", "pre", "experimental", "-"}.Any(Function(s) v.ContainsIgnoreCase(s))) Then Yield $"游戏版本 {GameVersions.Join("、"c)}"
-                    If DownloadCount > 0 Then Yield $"下载 {If(DownloadCount > 100000, Math.Round(DownloadCount / 10000) & " 万", DownloadCount.ToString() + " ")}次" 'CurseForge 的下载次数经常错误地返回 0
-                    Yield $"更新于 {StringUtils.FormatTimeSpan(ReleaseDate - Date.Now, False)}"
-                    If ReleaseType <> ReleaseTypes.Release Then Yield ReleaseTypeDisplay
-                End Function().Join("，"c)
-
-                '另存为按钮
-                If SaveAsButtonHandler IsNot Nothing Then
-                    Dim BtnSave As New MyIconButton With {.Logo = Logo.IconButtonSave, .ToolTip = "另存为"}
-                    AddHandler BtnSave.Click, SaveAsButtonHandler
-                    .Buttons = {BtnSave}
-                End If
-
-            End With
+            Dim Result = CreateListItem(IsBadDisplay)
+            AddHandler Result.Click, ClickHandler
+            '另存为按钮
+            If SaveAsButtonHandler IsNot Nothing Then
+                Dim BtnSave As New MyIconButton With {.Logo = Logo.IconButtonSave, .ToolTip = "另存为"}
+                AddHandler BtnSave.Click, SaveAsButtonHandler
+                Result.Buttons = {BtnSave}
+            End If
             Return Result
-        End Function) With {.Height = 42}
+        End Function) With {.Height = RowHeight}
     End Function
     ''' <summary>
     ''' 获取下载信息。
@@ -386,6 +411,27 @@ Public Class ResourceVersion
             LocalFileOrFolder & If(LocalFileOrFolder.EndsWithF("\"), FileName, ""),
             New FileChecker With {.Hash = Hash, .ActualSize = Size},
             SimulateBrowserHeaders:=True)
+    End Function
+    ''' <summary>
+    ''' 根据项目译名和下载命名设置生成建议文件名。Mod 文件名中的波浪号会替换为短横线，以免 Mixin 加载失败。
+    ''' </summary>
+    Public Function DownloadName(Project As ResourceProject) As String
+        Dim Name = FileName
+        If Project.TranslatedName <> Project.RawName Then
+            Dim ChineseName = Project.TranslatedName.BeforeFirst(" (").BeforeFirst(" - ").
+                Replace("\", "＼").Replace("/", "／").Replace("|", "｜").Replace(":", "：").Replace("<", "＜").Replace(">", "＞").Replace("*", "＊").Replace("?", "？").Replace("""", "").Replace("： ", "：")
+            Select Case Settings.Get(Of Integer)("ToolDownloadTranslateV2")
+                Case 0
+                    Name = $"【{ChineseName}】{Name}"
+                Case 1
+                    Name = $"[{ChineseName}] {Name}"
+                Case 2
+                    Name = $"{ChineseName}-{Name}"
+                Case 3
+                    Name = $"{PathUtils.GetFileNameWithoutExtension(Name)}-{ChineseName}{Path.GetExtension(Name)}"
+            End Select
+        End If
+        Return If(ResourceType = ResourceTypes.Mod, Name.Replace("~", "-"), Name) '~ 会导致 Mixin 加载失败
     End Function
     ''' <summary>
     ''' 添加 Modrinth 追踪参数。

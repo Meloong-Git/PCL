@@ -18,6 +18,10 @@
             <corewpf:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
 
+            <!-- 图标 -->
+            <sys:String x:Key="ModUpdateLogo">M640 768H384l-32-32V509H213L190 454l298-298h45l298 298L810 509h-138v226z m-224-64h192V477l32-32h93L512 223 290 445H384l32 32zM352 831h320v64h-320z</sys:String>
+            <sys:String x:Key="ResetLogo">M530 0c287 0 521 229 521 511s-233 511-521 511c-233 0-436-151-500-368a63 63 0 0 1 44-79 65 65 0 0 1 80 43c48 162 200 276 375 276 215 0 390-171 390-383s-174-383-390-383c-103 0-199 39-270 106l21-5a63 63 0 0 1 33 123l-157 42a65 65 0 0 1-90-42l-49-183a65 65 0 1 1 126-33l6 26A524 524 0 0 1 530 0z</sys:String>
+
             <!-- 颜色表 -->
             <SolidColorBrush x:Key="ColorBrush1">#343d4a</SolidColorBrush>
             <SolidColorBrush x:Key="ColorBrush2">#0b5bcb</SolidColorBrush>
@@ -63,7 +67,9 @@
             <SolidColorBrush x:Key="ColorBrushWhite" Color="#ffffff" />
             <SolidColorBrush x:Key="ColorBrushTransparent" Color="Transparent" />
             <SolidColorBrush x:Key="ColorBrushSemiTransparent">#01eaf2fe</SolidColorBrush>
-            <SolidColorBrush x:Key="ColorBrushBackgroundTransparentSidebar" Color="#F1FFFFFF" />
+            <SolidColorBrush x:Key="ToolTipShadowBrush" Color="{DynamicResource ColorObject1}" />
+            <SolidColorBrush x:Key="ColorBrushCardBorder" Color="{DynamicResource ColorObject1}" Opacity="0.055" />
+            <SolidColorBrush x:Key="ColorBrushBackgroundTransparentSidebar" Color="#F5FEFEFE" />
 
             <!-- Window -->
             <Style TargetType="{x:Type Window}" x:Key="MyWindow">
@@ -216,6 +222,16 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <Style x:Key="MenuScrollViewer" TargetType="local:MyScrollViewer" BasedOn="{StaticResource ScrollViewerFullMargin}">
+                <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="Margin" Value="8,8,4,8" />
+                <Style.Triggers>
+                    <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Collapsed">
+                        <Setter Property="Padding" Value="0,0,2,0" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
             <Style TargetType="ScrollViewer" x:Key="ScrollViewerNoMargin">
                 <Setter Property="OverridesDefaultStyle" Value="True" />
                 <Setter Property="CanContentScroll" Value="False" />
@@ -266,12 +282,14 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <Border x:Name="border" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-                                    <ScrollViewer x:Name="PART_ContentHost" Style="{StaticResource ScrollViewerNoMargin}" RenderOptions.ClearTypeHint="Enabled" BorderThickness="0"
-                                           Margin="5,0,0,0" Cursor="IBeam" />
-                                    <!-- 由于未知原因，TextView 会有 2,0 的 Margin -->
-                                </Border>
-                                <Border Margin="{TemplateBinding Padding}" IsHitTestVisible="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" BorderThickness="0">
-                                    <TextBlock x:Name="labHint" Foreground="{StaticResource ColorBrushGray4}" Margin="7,0,0,0" Padding="{TemplateBinding BorderThickness}" FontSize="{TemplateBinding FontSize}" FontFamily="Resources/#PCL English, Microsoft YaHei UI" />
+                                    <Grid>
+                                        <Border Margin="{TemplateBinding Padding}" IsHitTestVisible="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                            <TextBlock x:Name="labHint" Foreground="{StaticResource ColorBrushGray4}" Margin="7,0,0,0" FontSize="{TemplateBinding FontSize}" FontFamily="Resources/#PCL English, Microsoft YaHei UI" />
+                                        </Border>
+                                        <!-- 由于未知原因，TextView 会有 2,0 的 Margin -->
+                                        <ScrollViewer x:Name="PART_ContentHost" Style="{StaticResource ScrollViewerNoMargin}" RenderOptions.ClearTypeHint="Enabled" BorderThickness="0"
+                                                      Margin="5,0,0,0" Cursor="IBeam" />
+                                    </Grid>
                                 </Border>
                                 <TextBlock Grid.Row="1" x:Name="labWrong" Height="0" Foreground="{TemplateBinding BorderBrush}" Padding="0,4,0,0" Margin="0,0,0,-3" />
                             </Grid>
@@ -473,47 +491,76 @@
             </Style>
 
             <!-- ContextMenu -->
+            <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Separator">
+                            <Border Height="1" Margin="10,6" Background="{StaticResource ColorBrushGray6}" SnapsToDevicePixels="True" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style TargetType="ContextMenu">
                 <Setter Property="SnapsToDevicePixels" Value="True"/>
                 <Setter Property="OverridesDefaultStyle" Value="True"/>
                 <Setter Property="Grid.IsSharedSizeScope" Value="True"/>
                 <Setter Property="Focusable" Value="False"/>
+                <Setter Property="HorizontalOffset" Value="-12" />
+                <Setter Property="VerticalOffset" Value="-12" />
                 <Setter Property="HasDropShadow" Value="False"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ContextMenu">
-                            <Border BorderBrush="{DynamicResource ColorBrush1}" BorderThickness="1" CornerRadius="3" Background="White" Margin="0,0,4,4" SnapsToDevicePixels="True">
-                                <Border.Effect>
-                                    <DropShadowEffect Opacity="0.4" BlurRadius="4" ShadowDepth="2" />
-                                </Border.Effect>
-                                <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" Margin="0.5"/>
-                            </Border>
+                            <Grid Opacity="{Binding MainWindow.Opacity, Source={x:Static Application.Current}, FallbackValue=1}">
+                                <local:MyMenuPanel>
+                                    <local:MyScrollViewer MaxHeight="324" Style="{StaticResource MenuScrollViewer}">
+                                        <StackPanel IsItemsHost="True" Margin="0,0,2,0" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                    </local:MyScrollViewer>
+                                </local:MyMenuPanel>
+                            </Grid>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
             <!-- MenuItem -->
             <Style TargetType="local:MyMenuItem">
-                <Setter Property="Foreground" Value="{DynamicResource ColorBrush1}" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="VerticalContentAlignment" Value="Top" />
+                <Setter Property="Foreground" Value="#595959" />
+                <Setter Property="Background" Value="{StaticResource ColorBrushWhite}" />
+                <Setter Property="Padding" Value="11,0" />
                 <Setter Property="Template">
                     <Setter.Value>
-                        <ControlTemplate TargetType="MenuItem">
-                            <Border Name="PanBack" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" SnapsToDevicePixels="True" Height="26">
-                                <Grid SnapsToDevicePixels="False" UseLayoutRounding="False">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Icon"/>
-                                        <ColumnDefinition />
-                                        <!--  <ColumnDefinition Width="Auto" SharedSizeGroup="Shortcut"/>
-                                    <ColumnDefinition Width="13"/>  -->
-                                    </Grid.ColumnDefinitions>
-                                    <Path Name="Icon" VerticalAlignment="Center" Stretch="Uniform" Margin="8,0" Fill="{TemplateBinding Foreground}" Height="12" Width="15" />
-                                    <TextBlock Name="HeaderHost" Grid.Column="1" Text="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}" Margin="0,0,40,0" VerticalAlignment="Center" Height="16" />
-                                    <!--  <TextBlock x:Name="InputGestureText" Grid.Column="2" Text="{TemplateBinding InputGestureText}" Margin="5,2,0,2" DockPanel.Dock="Right" /> -->
-                                </Grid>
-                            </Border>
+                        <ControlTemplate TargetType="local:MyMenuItem">
+                            <Grid Height="31" Background="Transparent">
+                                <Border Name="Back" IsHitTestVisible="False" Background="{TemplateBinding Background}" Margin="0,1" CornerRadius="4"
+                                        BorderBrush="{DynamicResource ColorBrush6}" SnapsToDevicePixels="True" />
+                                <DockPanel IsHitTestVisible="False" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+                                    <Path Name="Icon" Stretch="Uniform" Margin="0,0,8,0" Fill="{TemplateBinding Foreground}" Height="12" Width="15" />
+                                    <Grid DockPanel.Dock="Right" Name="SelectionMark" Margin="6,0,1,0" Visibility="Hidden">
+                                        <Ellipse Name="Dot" Width="5" Height="5" Fill="{DynamicResource ColorBrush3}" />
+                                        <Path Name="Check" Width="12" Height="12" Fill="{DynamicResource ColorBrush3}" Visibility="Collapsed"
+                                              Data="M0,6 L1.5,4.5 4.5,7.5 10.5,1.5 12,3 4.5,10.5 Z" />
+                                    </Grid>
+                                    <TextBlock Text="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}" />
+                                </DockPanel>
+                            </Grid>
                             <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Back" Property="BorderThickness" Value="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}}" />
+                                </Trigger>
                                 <Trigger Property="Icon" Value="{x:Null}">
-                                    <Setter TargetName="Icon" Property="Visibility" Value="Hidden"/>
+                                    <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="SelectionMark" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger Property="IsMultiSelect" Value="True">
+                                    <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.55" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>

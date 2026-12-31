@@ -7,7 +7,7 @@ Public Class MyScrollBar
 
     '指向动画
 
-    Private Sub RefreshColor() Handles Me.IsEnabledChanged, Me.GotMouseCapture, Me.LostMouseCapture, Me.MouseEnter, Me.MouseLeave, Me.IsVisibleChanged
+    Private Sub RefreshColor(sender As Object, e As Object) Handles Me.IsEnabledChanged, Me.GotMouseCapture, Me.LostMouseCapture, Me.MouseEnter, Me.MouseLeave, Me.IsVisibleChanged
         Try
 
             '判断当前颜色
@@ -30,7 +30,10 @@ Public Class MyScrollBar
                 Time = 180
             End If
             '触发颜色动画
-            If IsLoaded AndAlso AniControlEnabled = 0 Then '防止默认属性变更触发动画
+            Dim PopupVisibilityChanged = TypeOf e Is DependencyPropertyChangedEventArgs AndAlso
+                DirectCast(e, DependencyPropertyChangedEventArgs).Property Is IsVisibleProperty AndAlso
+                TypeOf TryCast(PresentationSource.FromVisual(Me)?.RootVisual, FrameworkElement)?.Parent Is Primitives.Popup '不在 Popup 中播放滚动条淡入动画
+            If IsLoaded AndAlso AniControlEnabled = 0 AndAlso Not PopupVisibilityChanged Then
                 '有动画
                 AniStart({
                          AaColor(Me, ForegroundProperty, NewColor, Time),

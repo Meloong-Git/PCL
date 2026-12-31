@@ -136,20 +136,13 @@
                         <TextBlock SnapsToDevicePixels="False" IsHitTestVisible="False" Name="LabTitleInner" VerticalAlignment="Center" Margin="47,1,60,0" HorizontalAlignment="Left" Foreground="{DynamicResource ColorBrush8}" FontSize="15" />
                     </Grid>
                 </Grid>
-                <Grid x:Name="PanLeft" Grid.Row="1" HorizontalAlignment="Left" SnapsToDevicePixels="True">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="1*"/>
-                    </Grid.ColumnDefinitions>
-                    <Rectangle x:Name="RectLeftBackground" Width="0" Fill="{DynamicResource ColorBrushBackgroundTransparentSidebar}" IsHitTestVisible="False" />
-                    <Rectangle x:Name="RectLeftShadow" Width="4" HorizontalAlignment="Left" IsHitTestVisible="False" Grid.Column="1" >
-                        <Rectangle.Fill>
-                            <LinearGradientBrush EndPoint="1,0" StartPoint="0,0" Opacity="0.04">
-                                <GradientStop Color="#000000" Offset="0"/>
-                                <GradientStop Color="#00000000" Offset="1"/>
-                            </LinearGradientBrush>
-                        </Rectangle.Fill>
-                    </Rectangle>
+                <Grid x:Name="PanLeft" Grid.Row="1" Width="0" HorizontalAlignment="Left" SnapsToDevicePixels="True" IsHitTestVisible="False">
+                    <Grid x:Name="RectLeftShadow">
+                        <local:MyDropShadow Margin="-10,0,-10,0" ShadowRadius="10" Opacity="0.022" Color="{DynamicResource ColorObject1}" />
+                        <local:MyDropShadow Margin="-1.5,0,-1.5,0" ShadowRadius="1.5" Opacity="0.033" Color="{DynamicResource ColorObject1}" />
+                    </Grid>
+                    <Border x:Name="RectLeftBorder" Background="{DynamicResource ColorBrushBackgroundTransparentSidebar}"
+                            BorderBrush="{DynamicResource ColorBrushCardBorder}" UseLayoutRounding="True" />
                 </Grid>
                 <Grid x:Name="PanMain" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top">
                     <Grid.ColumnDefinitions>

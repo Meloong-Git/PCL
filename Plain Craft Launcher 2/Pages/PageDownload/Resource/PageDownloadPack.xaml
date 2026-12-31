@@ -4,25 +4,24 @@
     xmlns:local="clr-namespace:PCL" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
     mc:Ignorable="d" x:Class="PageDownloadPack"
     PanScroll="Content">
-    <local:PageResource x:Name="Content" PageType="ModPack" TypeName="整合包" TypeNameSpaced="整合包">
-        <local:MyComboBoxItem Tag="" Content="全部" IsSelected="True" />
-        <local:MyComboBoxItem Tag="4484/" Content="多人" />
-        <local:MyComboBoxItem Tag="/optimization" Content="性能优化" />
-        <local:MyComboBoxItem Tag="4479/challenging" Content="硬核" />
-        <local:MyComboBoxItem Tag="4483/combat" Content="战斗" />
-        <local:MyComboBoxItem Tag="4478/quests" Content="任务" />
-        <local:MyComboBoxItem Tag="4472/technology" Content="科技" />
-        <local:MyComboBoxItem Tag="4473/magic" Content="魔法" />
-        <local:MyComboBoxItem Tag="4475/adventure" Content="冒险" />
-        <local:MyComboBoxItem Tag="/kitchen-sink" Content="水槽包" />
-        <local:MyComboBoxItem Tag="4476/" Content="探索" />
-        <local:MyComboBoxItem Tag="4477/" Content="小游戏" />
-        <local:MyComboBoxItem Tag="4474/" Content="科幻" />
-        <local:MyComboBoxItem Tag="4736/" Content="空岛" />
-        <local:MyComboBoxItem Tag="5128/" Content="原版改良" />
-        <local:MyComboBoxItem Tag="4487/" Content="FTB" ToolTip="由 FTB 官方发布" />
-        <local:MyComboBoxItem Tag="4480/" Content="基于地图" />
-        <local:MyComboBoxItem Tag="4481/lightweight" Content="轻量整合" />
-        <local:MyComboBoxItem Tag="4482/" Content="大型整合" />
+    <local:PageResource x:Name="Content" PageType="ModPack" TypeNameSpaced="整合包">
+        <local:MyMenuItem Tag="4484/" Header="多人" />
+        <local:MyMenuItem Tag="/optimization" Header="性能优化" />
+        <local:MyMenuItem Tag="4479/challenging" Header="硬核" />
+        <local:MyMenuItem Tag="4483/combat" Header="战斗" />
+        <local:MyMenuItem Tag="4478/quests" Header="任务" />
+        <local:MyMenuItem Tag="4472/technology" Header="科技" />
+        <local:MyMenuItem Tag="4473/magic" Header="魔法" />
+        <local:MyMenuItem Tag="4475/adventure" Header="冒险" />
+        <local:MyMenuItem Tag="/kitchen-sink" Header="水槽包" />
+        <local:MyMenuItem Tag="4476/" Header="探索" />
+        <local:MyMenuItem Tag="4477/" Header="小游戏" />
+        <local:MyMenuItem Tag="4474/" Header="科幻" />
+        <local:MyMenuItem Tag="4736/" Header="空岛" />
+        <local:MyMenuItem Tag="5128/" Header="原版改良" />
+        <local:MyMenuItem Tag="4487/" Header="FTB" ToolTip="由 FTB 官方发布" />
+        <local:MyMenuItem Tag="4480/" Header="基于地图" />
+        <local:MyMenuItem Tag="4481/lightweight" Header="轻量整合" />
+        <local:MyMenuItem Tag="4482/" Header="大型整合" />
     </local:PageResource>
 </local:MyPageRight>

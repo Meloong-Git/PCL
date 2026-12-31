@@ -176,21 +176,16 @@ Public Class MyLocalModItem
                         Anim.Add(AaHeight(RectCheck, Delta * 0.4, 200,, New AniEaseOutFluent(AniEasePower.Weak)))
                         Anim.Add(AaHeight(RectCheck, Delta * 0.6, 300,, New AniEaseOutBack(AniEasePower.Weak)))
                         Anim.Add(AaOpacity(RectCheck, 1 - RectCheck.Opacity, 30))
-                        RectCheck.VerticalAlignment = VerticalAlignment.Center
-                        RectCheck.Margin = New Thickness(-3, 0, 0, 0)
                         Anim.Add(AaColor(LabTitle, TextBlock.ForegroundProperty, If(Entry.IsEnabled, "ColorBrush2", "ColorBrush5"), 200))
                     Else
                         '由有变无
                         Anim.Add(AaHeight(RectCheck, -RectCheck.ActualHeight, 120,, New AniEaseInFluent(AniEasePower.Weak)))
                         Anim.Add(AaOpacity(RectCheck, -RectCheck.Opacity, 70, 40))
-                        RectCheck.VerticalAlignment = VerticalAlignment.Center
                         Anim.Add(AaColor(LabTitle, TextBlock.ForegroundProperty, If(LabTitle.TextDecorations Is Nothing, "ColorBrush1", "ColorBrushGray4"), 120))
                     End If
                     AniStart(Anim, "MyLocalModItem Checked " & Uuid)
                 Else
                     '不在窗口上时直接设置
-                    RectCheck.VerticalAlignment = VerticalAlignment.Center
-                    RectCheck.Margin = New Thickness(-3, 0, 0, 0)
                     If Checked Then
                         RectCheck.Height = 32
                         RectCheck.Opacity = 1
@@ -223,6 +218,7 @@ Public Class MyLocalModItem
             If _RectBack Is Nothing Then
                 Dim Rect As New Border With {
                     .Name = "RectBack",
+                    .Margin = New Thickness(3, 0, 0, 0),
                     .CornerRadius = New CornerRadius(3),
                     .RenderTransform = New ScaleTransform(0.8, 0.8),
                     .RenderTransformOrigin = New Point(0.5, 0.5),
@@ -280,10 +276,9 @@ Public Class MyLocalModItem
     Public ReadOnly Property RectCheck As Border
         Get
             If _RectCheck Is Nothing Then
-                _RectCheck = New Border With {.Width = 5, .Height = If(Checked, Double.NaN, 0), .CornerRadius = New CornerRadius(2, 2, 2, 2),
-                    .VerticalAlignment = If(Checked, VerticalAlignment.Stretch, VerticalAlignment.Center),
-                    .HorizontalAlignment = HorizontalAlignment.Left, .UseLayoutRounding = False, .SnapsToDevicePixels = False,
-                    .Margin = If(Checked, New Thickness(-3, 6, 0, 6), New Thickness(-3, 0, 0, 0))}
+                _RectCheck = New Border With {.Width = 5, .Height = 0, .CornerRadius = New CornerRadius(2),
+                    .VerticalAlignment = VerticalAlignment.Center,
+                    .HorizontalAlignment = HorizontalAlignment.Left, .UseLayoutRounding = False, .SnapsToDevicePixels = False}
                 _RectCheck.SetResourceReference(Border.BackgroundProperty, "ColorBrush3")
                 SetRowSpan(_RectCheck, 10)
                 Children.Add(_RectCheck)
