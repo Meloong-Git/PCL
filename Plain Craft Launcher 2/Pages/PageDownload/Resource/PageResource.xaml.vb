@@ -355,7 +355,16 @@ Public Class PageResource
         Group.SetMenuOpen(True)
     End Sub
     Private Sub OptionClick(sender As Object, e As RoutedEventArgs)
-        StartNewSearch(DirectCast(PanOptions.DataContext, ResourceFilter))
+        Dim Group = DirectCast(PanOptions.DataContext, ResourceFilter)
+        If Group Is FilterSource Then
+            Dim SelectedOption = TryCast(e.OriginalSource, MyMenuItem)
+            If SelectedOption IsNot Nothing AndAlso SelectedOption.IsChecked Then
+                For Each Other In Group.Options
+                    If Other IsNot SelectedOption Then Other.IsChecked = False
+                Next
+            End If
+        End If
+        StartNewSearch(Group)
     End Sub
     Private Sub FilterClosing() Handles PanFilterMenu.Closing
         Dim Group = DirectCast(PanOptions.DataContext, ResourceFilter)
