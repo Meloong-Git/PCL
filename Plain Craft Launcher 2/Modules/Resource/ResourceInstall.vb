@@ -382,7 +382,7 @@ Friend Class ResourceTransfer
             If Item.Selected.ModLoaders = ModLoaders.None Then Continue For
             Dim Latest = Item.Files.FirstOrDefault(Function(f) f.ModLoaders = Item.Selected.ModLoaders AndAlso
                 f.FileGameVersions.Contains(VanillaVersion, StringComparer.OrdinalIgnoreCase))
-            If Latest IsNot Nothing AndAlso Entry.TryRecordUpdate(Latest, Item.Project.Platform) Then Entry.UpdateFile = Latest
+            Entry.ConsiderUpdate(Latest, Item.Project.Platform)
         Next
         LoadOtherPlatform(Downloads)
         Return Installed

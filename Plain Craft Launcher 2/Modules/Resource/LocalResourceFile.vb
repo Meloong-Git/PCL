@@ -151,27 +151,41 @@ Public Class LocalResourceFile
     ''' <summary>
     ''' 该 Mod 对应的联网最新版本。
     ''' </summary>
-    Public Property UpdateFile As ResourceVersion
+    Public ReadOnly Property UpdateFile As ResourceVersion
         Get
             Return _UpdateFile
         End Get
-        Set(value As ResourceVersion)
-            _UpdateFile = value
-            RaiseEvent OnUpdate(Me)
-        End Set
     End Property
     Private _UpdateFile As ResourceVersion
 
-    'Mod 管理只保留两站中最新的文件，下载页则需要知道各站是否有更新（#9706）
+    '下载页按来源提示更新，Mod 管理只展示两站中最新的文件（#9706）
     Private UpdateSources As ResourcePlatforms
     Private ReadOnly UpdateLock As New Object
-    Friend Function TryRecordUpdate(Candidate As ResourceVersion, Source As ResourcePlatforms) As Boolean
-        If ProjectVersion.ReleaseDate >= Candidate.ReleaseDate OrElse ProjectVersion.Hash = Candidate.Hash Then Return False
-        SyncLock UpdateLock '两站并行检查
+    Friend Sub ConsiderUpdate(Candidate As ResourceVersion, Source As ResourcePlatforms, Optional Changelog As String = Nothing)
+        If Candidate Is Nothing OrElse Candidate.ReleaseDate <= ProjectVersion.ReleaseDate OrElse Candidate.Hash = ProjectVersion.Hash Then Return
+        SyncLock UpdateLock
+            '即使另一站的版本更高，本站仍然可以更新
             UpdateSources = UpdateSources Or Source
+            Dim FromModrinth = Source = ResourcePlatforms.Modrinth
+            If UpdateFile IsNot Nothing AndAlso Candidate.Hash = UpdateFile.Hash Then
+                '两站提供同一文件时，保留 Modrinth 的版本信息和两站的下载源
+                If FromModrinth Then
+                    Candidate.DownloadUrls.AddRange(UpdateFile.DownloadUrls)
+                    _UpdateFile = Candidate
+                Else
+                    UpdateFile.DownloadUrls.AddRange(Candidate.DownloadUrls)
+                End If
+            ElseIf UpdateFile Is Nothing OrElse Candidate.ReleaseDate > UpdateFile.ReleaseDate OrElse
+                   (FromModrinth AndAlso Candidate.ReleaseDate = UpdateFile.ReleaseDate) Then
+                _UpdateFile = Candidate
+                ChangelogUrls = New List(Of String)
+            Else
+                Return
+            End If
+            If Changelog IsNot Nothing Then ChangelogUrls.Insert(If(FromModrinth, 0, ChangelogUrls.Count), Changelog)
         End SyncLock
-        Return True
-    End Function
+        RaiseEvent OnUpdate(Me)
+    End Sub
 
     ''' <summary>
     ''' 该 Mod 的更新日志网址。
@@ -213,7 +227,8 @@ Public Class LocalResourceFile
         If LoadUpdates AndAlso Json.ContainsKey("UpdateFile") AndAlso Json.ContainsKey("UpdateSources") Then
             UpdateSources = Json("UpdateSources").ToObject(Of ResourcePlatforms)
             If Json.ContainsKey("ChangelogUrls") Then ChangelogUrls = Json("ChangelogUrls").ToObject(Of List(Of String))
-            UpdateFile = ResourceVersion.FromCacheJson(Json("UpdateFile"))
+            _UpdateFile = ResourceVersion.FromCacheJson(Json("UpdateFile"))
+            RaiseEvent OnUpdate(Me)
         End If
     End Sub
 
@@ -226,7 +241,7 @@ Public Class LocalResourceFile
         End Get
     End Property
     Public Function HasUpdateFor(Instance As McInstance, Optional Source As ResourcePlatforms = ResourcePlatforms.Any) As Boolean
-        If Source <> ResourcePlatforms.Any AndAlso (UpdateSources And Source) = 0 Then Return False
+        If (UpdateSources And Source) = 0 Then Return False
         Return UpdateFile IsNot Nothing AndAlso Not Settings.Get(Of Boolean)("UiHiddenFunctionModUpdate") AndAlso Not Settings.Get(Of Boolean)("VersionAdvanceDisableModUpdate", Instance:=Instance)
     End Function
 

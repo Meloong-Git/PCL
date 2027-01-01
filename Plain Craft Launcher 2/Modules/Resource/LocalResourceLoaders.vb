@@ -210,17 +210,8 @@ Public Module LocalResourceLoaders
                     Dim UpdateLoaders = UpdateJson("loaders").Select(Function(l) l.ToString.Lower).Distinct.Ordered.ToList
                     If Not UpdateLoaders.SequenceEqual(ModrinthLoaders(Entry)) Then Continue For
                     Logger.Trace(Function() $"本地文件 {Entry.ProjectVersion.FileName} 在 Modrinth 上的最新版为 {UpdateFile.FileName}")
-                    If Not Entry.TryRecordUpdate(UpdateFile, ResourcePlatforms.Modrinth) Then Continue For
-                    '设置更新日志与更新文件
                     Dim Changelog = $"https://modrinth.com/mod/{UpdateJson("project_id")}/changelog?g={VanillaVersion}"
-                    If Entry.UpdateFile IsNot Nothing AndAlso UpdateFile.Hash = Entry.UpdateFile.Hash Then '合并
-                        Entry.ChangelogUrls.Add(Changelog)
-                        UpdateFile.DownloadUrls.AddRange(Entry.UpdateFile.DownloadUrls) '合并下载源
-                        Entry.UpdateFile = UpdateFile '优先使用 Modrinth 的文件
-                    ElseIf Entry.UpdateFile Is Nothing OrElse UpdateFile.ReleaseDate >= Entry.UpdateFile.ReleaseDate Then '替换
-                        Entry.ChangelogUrls = New List(Of String) From {Changelog}
-                        Entry.UpdateFile = UpdateFile
-                    End If
+                    Entry.ConsiderUpdate(UpdateFile, ResourcePlatforms.Modrinth, Changelog)
                 Next
                 Logger.Info($"从 Modrinth 获取本地 Mod 信息结束")
             Catch ex As Exception
@@ -330,15 +321,8 @@ Public Module LocalResourceLoaders
                     Dim Entry As LocalResourceFile = Pair.Key
                     Dim UpdateFile As ResourceVersion = Pair.Value
                     Logger.Trace(Function() $"本地文件 {Entry.ProjectVersion.FileName} 在 CurseForge 上的最新版为 {UpdateFile.FileName}")
-                    If Not Entry.TryRecordUpdate(UpdateFile, ResourcePlatforms.CurseForge) Then Continue For
-                    '设置更新日志与更新文件
-                    If Entry.UpdateFile IsNot Nothing AndAlso UpdateFile.Hash = Entry.UpdateFile.Hash Then '合并
-                        Entry.ChangelogUrls.Add($"https://www.curseforge.com/minecraft/mc-mods/{FileIdToProjectSlug(UpdateFile.Id)}/files/{UpdateFile.Id}")
-                        Entry.UpdateFile.DownloadUrls.AddRange(UpdateFile.DownloadUrls) '合并下载源
-                    ElseIf Entry.UpdateFile Is Nothing OrElse UpdateFile.ReleaseDate > Entry.UpdateFile.ReleaseDate Then '替换
-                        Entry.ChangelogUrls = New List(Of String) From {$"https://www.curseforge.com/minecraft/mc-mods/{FileIdToProjectSlug(UpdateFile.Id)}/files/{UpdateFile.Id}"}
-                        Entry.UpdateFile = UpdateFile
-                    End If
+                    Dim Changelog = $"https://www.curseforge.com/minecraft/mc-mods/{FileIdToProjectSlug(UpdateFile.Id)}/files/{UpdateFile.Id}"
+                    Entry.ConsiderUpdate(UpdateFile, ResourcePlatforms.CurseForge, Changelog)
                 Next
 
                 Logger.Info($"从 CurseForge 获取 Mod 更新信息结束")
