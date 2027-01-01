@@ -21,12 +21,52 @@ Public Class PageInstanceExport
         AddHandler PageInstanceLeft.CurrentJavaWorker.Stopped, Sub() RunInUi(AddressOf RefreshJavaInfo)
     End Sub
     Private Sub PageInstanceExport_Loaded() Handles Me.Loaded
+        '先开始监听，避免在读取目录时漏掉文件变动
+        Try
+            '合并批量复制、解压时的文件变动
+            OptionRefresh = New RateLimitedWorker(Sub() RunInUi(AddressOf RefreshOptions), 300, RateLimitMode.WaitUnillNoNewInvoke)
+            OptionWatcher = New FileSystemWatcher(PageInstanceLeft.Instance.PathIndie) With {
+                .IncludeSubdirectories = True, .NotifyFilter = NotifyFilters.FileName Or NotifyFilters.DirectoryName}
+            OptionWatcher.EnableRaisingEvents = True
+        Catch ex As Exception
+            Logger.Warn(ex, "监听导出目录失败")
+        End Try
         AniControlEnabled += 1
-        If Not PathUtils.IsSame(CurrentInstance, PageInstanceLeft.Instance.PathVersion) Then RefreshAll() '切换到了另一个版本，重置页面
-        CustomEventService.SetEventData(BtnAdvancedHelp,
-            If(BuildType = BuildTypes.Release, "指南/整合包制作 - Public.json", "指南/整合包制作 - Snapshot.json"))
-        AniControlEnabled -= 1
+        Try
+            If PathUtils.IsSame(CurrentInstance, PageInstanceLeft.Instance.PathVersion) Then
+                RefreshOptions()
+            Else
+                RefreshAll() '切换到了另一个版本，重置页面
+            End If
+            CustomEventService.SetEventData(BtnAdvancedHelp,
+                If(BuildType = BuildTypes.Release, "指南/整合包制作 - Public.json", "指南/整合包制作 - Snapshot.json"))
+        Finally
+            AniControlEnabled -= 1
+        End Try
     End Sub
+    Private Sub PageInstanceExport_Unloaded() Handles Me.Unloaded
+        OptionWatcher?.Dispose()
+        OptionWatcher = Nothing
+        OptionRefresh?.Dispose()
+        OptionRefresh = Nothing
+    End Sub
+
+    Private WithEvents OptionWatcher As FileSystemWatcher
+    '目录临时移走再放回时也应保留原来的选择，切换实例或手动刷新时清空
+    Private ReadOnly OptionSelections As New Dictionary(Of String, Boolean)(StringComparer.OrdinalIgnoreCase)
+    Private OptionRefresh As RateLimitedWorker
+    Private Sub OptionFolderChanged() Handles OptionWatcher.Created, OptionWatcher.Deleted, OptionWatcher.Renamed, OptionWatcher.Error
+        OptionRefresh?.Start()
+    End Sub
+    Private Sub RefreshOptions()
+        If Not IsLoaded OrElse PageInstanceLeft.Instance Is Nothing OrElse Not PathUtils.IsSame(CurrentInstance, PageInstanceLeft.Instance.PathVersion) Then Return
+        Try
+            RefreshAllOptionsUI(KeepSelection:=True)
+        Catch ex As Exception
+            Logger.Warn(ex, "自动刷新导出选项失败")
+        End Try
+    End Sub
+
     Public Sub RefreshAll() Implements IRefreshable.Refresh
         Logger.Info("刷新导出页面")
         HintOptiFine.Visibility = If(PageInstanceLeft.Instance.Version.HasOptiFine AndAlso Not PageInstanceLeft.Instance.Version.OptiFineAsMod, Visibility.Visible, Visibility.Collapsed)
@@ -39,7 +79,6 @@ Public Class PageInstanceExport
         CheckAdvancedModrinth.Checked = False
         GetExportOption(CheckOptionsBasic).Description = PageInstanceLeft.Instance.VersionDisplayName()
         ResetConfigOverrides()
-        ReloadAllSubOptions()
         RefreshAllOptionsUI()
         RefreshJavaInfo()
         PanBack.ScrollToHome()
@@ -58,7 +97,7 @@ Public Class PageInstanceExport
     End Sub
 
     Private Sub ReloadSubOptions(Panel As StackPanel, AcceptCompressedFile As Boolean, AcceptFolder As Boolean, ParamArray Folders As String())
-        Panel.Children.Clear()
+        Dim Options As New List(Of ExportOption)
         For Each Folder In Folders
             Dim TargetFolder = DirectoryUtils.GetInfo(PageInstanceLeft.Instance.PathIndie & Folder)
             If Not TargetFolder.Exists() Then Continue For
@@ -66,21 +105,26 @@ Public Class PageInstanceExport
             If AcceptCompressedFile Then
                 For Each File In TargetFolder.EnumerateFiles("*.zip").Concat(TargetFolder.EnumerateFiles("*.rar"))
                     If SubOptionBlackList.Any(Function(b) File.Name.Contains(b)) Then Continue For
-                    Panel.Children.Add(New MyCheckBox With {. _
-                        Tag = New ExportOption With {.Title = File.Name, .DefaultChecked = True, .Rules = StringUtils.LikePatternEscape($"{Folder}/{File.Name}")}})
+                    Options.Add(New ExportOption With {.Title = File.Name, .DefaultChecked = True, .Rules = StringUtils.LikePatternEscape($"{Folder}/{File.Name}")})
                 Next
             End If
             If AcceptFolder Then
                 For Each SubFolder In TargetFolder.EnumerateDirectories().OrderByDescending(Function(f) f.LastWriteTime)
                     If SubOptionBlackList.Any(Function(b) SubFolder.Name.Contains(b)) Then Continue For
                     If Not SubFolder.EnumerateFileSystemInfos().Any() Then Continue For
-                    Dim NewCheckBox As New MyCheckBox With {. _
-                        Tag = New ExportOption With {.Title = SubFolder.Name, .DefaultChecked = True, .Rules = StringUtils.LikePatternEscape($"{Folder}/{SubFolder.Name}/")}}
-                    If AcceptCompressedFile Then GetExportOption(NewCheckBox).Description = "文件夹"
-                    If Panel Is PanOptionsSaves Then GetExportOption(NewCheckBox).Description = SubFolder.LastWriteTime.ToString("yyyy'/'MM'/'dd HH':'mm")
-                    Panel.Children.Add(NewCheckBox)
+                    Dim Item As New ExportOption With {.Title = SubFolder.Name, .DefaultChecked = True, .Rules = StringUtils.LikePatternEscape($"{Folder}/{SubFolder.Name}/")}
+                    If AcceptCompressedFile Then Item.Description = "文件夹"
+                    If Panel Is PanOptionsSaves Then Item.Description = SubFolder.LastWriteTime.ToString("yyyy'/'MM'/'dd HH':'mm")
+                    Options.Add(Item)
                 Next
             End If
+        Next
+        '其他目录发生变动时，无需重建此处的控件
+        Dim Previous = Panel.Children.OfType(Of MyCheckBox)().Select(AddressOf GetExportOption)
+        If Previous.Select(Function(o) (o.Rules, o.Description)).SequenceEqual(Options.Select(Function(o) (o.Rules, o.Description))) Then Return
+        Panel.Children.Clear()
+        For Each Item In Options
+            Panel.Children.Add(New MyCheckBox With {.Tag = Item})
         Next
     End Sub
 
@@ -91,7 +135,7 @@ Public Class PageInstanceExport
     ''' <summary>
     ''' 重新确认是否应该显示每个选项，并将 ExportOption 同步到 UI。
     ''' </summary>
-    Private Sub RefreshAllOptionsUI()
+    Private Sub RefreshAllOptionsUI(Optional KeepSelection As Boolean = False)
         '预先归纳所有至多二级的文件/文件夹
         Dim AllEntries As New List(Of String)
         Dim IsValidDirectory = '检查文件夹不为空
@@ -142,17 +186,29 @@ Public Class PageInstanceExport
                 End If
             End Function)
         End Function
+        '按规则而非显示名称保留勾选，避免不同目录下的同名文件互相影响
+        If KeepSelection Then
+            For Each CheckBox In GetAllOptions(True)
+                Dim Item = GetExportOption(CheckBox)
+                Dim Rule = If(Item.Rules, Item.ShowRules)
+                If Rule IsNot Nothing AndAlso CheckBox.Visibility = Visibility.Visible Then OptionSelections(Rule) = CheckBox.Checked
+            Next
+        Else
+            OptionSelections.Clear()
+        End If
+        ReloadAllSubOptions()
         '逐个检查选项
         For Each CheckBox In GetAllOptions(True)
             Dim TargetOption = GetExportOption(CheckBox)
             '可见性、默认勾选
             If String.IsNullOrEmpty(TargetOption.Rules) AndAlso String.IsNullOrEmpty(TargetOption.ShowRules) Then
+                If KeepSelection Then Continue For
                 CheckBox.Visibility = Visibility.Visible
                 CheckBox.Checked = TargetOption.DefaultChecked
             Else
                 Dim Pass As Boolean = IsVisible(TargetOption)
                 CheckBox.Visibility = If(Pass, Visibility.Visible, Visibility.Collapsed)
-                CheckBox.Checked = TargetOption.DefaultChecked AndAlso Pass
+                CheckBox.Checked = Pass AndAlso OptionSelections.GetOrDefault(If(TargetOption.Rules, TargetOption.ShowRules), TargetOption.DefaultChecked)
             End If
             '名称与简介
             CheckBox.Inlines.Clear()
