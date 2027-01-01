@@ -138,9 +138,13 @@ Public Module LocalResourceLoaders
             End If
             Dim Cached = Cache(ModEntry.GetModrinthHash(NewHashes) & VanillaVersion & ModLoaders)
             If Cached IsNot Nothing Then
-                ModEntry.FromJson(Cached)
                 'RequiredVersions 为空字典表示未指定前置版本，缺少该字段则需联网确认
-                If ModEntry.OnlineDataLoaded AndAlso Cached("RequiredVersions") IsNot Nothing AndAlso Date.Now - Cached("Project")("CacheTime").ToObject(Of Date) < TimeSpan.FromHours(6) Then Continue For
+                '旧缓存没有记录各站是否有更新，重新查询时不应合并上一次的更新文件
+                Dim ReuseUpdates = Cached.Value(Of Boolean)("OnlineDataLoaded") AndAlso Cached("RequiredVersions") IsNot Nothing AndAlso
+                    (Cached("UpdateFile") Is Nothing OrElse Cached("UpdateSources") IsNot Nothing) AndAlso
+                    Date.Now - Cached("Project")("CacheTime").ToObject(Of Date) < TimeSpan.FromHours(6)
+                ModEntry.FromJson(Cached, ReuseUpdates)
+                If ReuseUpdates Then Continue For
             End If
             Mods.Add(ModEntry)
         Next
@@ -206,7 +210,7 @@ Public Module LocalResourceLoaders
                     Dim UpdateLoaders = UpdateJson("loaders").Select(Function(l) l.ToString.Lower).Distinct.Ordered.ToList
                     If Not UpdateLoaders.SequenceEqual(ModrinthLoaders(Entry)) Then Continue For
                     Logger.Trace(Function() $"本地文件 {Entry.ProjectVersion.FileName} 在 Modrinth 上的最新版为 {UpdateFile.FileName}")
-                    If Entry.ProjectVersion.ReleaseDate >= UpdateFile.ReleaseDate OrElse Entry.ProjectVersion.Hash = UpdateFile.Hash Then Continue For
+                    If Not Entry.TryRecordUpdate(UpdateFile, ResourcePlatforms.Modrinth) Then Continue For
                     '设置更新日志与更新文件
                     Dim Changelog = $"https://modrinth.com/mod/{UpdateJson("project_id")}/changelog?g={VanillaVersion}"
                     If Entry.UpdateFile IsNot Nothing AndAlso UpdateFile.Hash = Entry.UpdateFile.Hash Then '合并
@@ -326,7 +330,7 @@ Public Module LocalResourceLoaders
                     Dim Entry As LocalResourceFile = Pair.Key
                     Dim UpdateFile As ResourceVersion = Pair.Value
                     Logger.Trace(Function() $"本地文件 {Entry.ProjectVersion.FileName} 在 CurseForge 上的最新版为 {UpdateFile.FileName}")
-                    If Entry.ProjectVersion.ReleaseDate >= UpdateFile.ReleaseDate OrElse Entry.ProjectVersion.Hash = UpdateFile.Hash Then Continue For
+                    If Not Entry.TryRecordUpdate(UpdateFile, ResourcePlatforms.CurseForge) Then Continue For
                     '设置更新日志与更新文件
                     If Entry.UpdateFile IsNot Nothing AndAlso UpdateFile.Hash = Entry.UpdateFile.Hash Then '合并
                         Entry.ChangelogUrls.Add($"https://www.curseforge.com/minecraft/mc-mods/{FileIdToProjectSlug(UpdateFile.Id)}/files/{UpdateFile.Id}")

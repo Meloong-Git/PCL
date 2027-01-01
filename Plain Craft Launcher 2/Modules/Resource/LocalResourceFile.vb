@@ -162,6 +162,17 @@ Public Class LocalResourceFile
     End Property
     Private _UpdateFile As ResourceVersion
 
+    'Mod 管理只保留两站中最新的文件，下载页则需要知道各站是否有更新（#9706）
+    Private UpdateSources As ResourcePlatforms
+    Private ReadOnly UpdateLock As New Object
+    Friend Function TryRecordUpdate(Candidate As ResourceVersion, Source As ResourcePlatforms) As Boolean
+        If ProjectVersion.ReleaseDate >= Candidate.ReleaseDate OrElse ProjectVersion.Hash = Candidate.Hash Then Return False
+        SyncLock UpdateLock '两站并行检查
+            UpdateSources = UpdateSources Or Source
+        End SyncLock
+        Return True
+    End Function
+
     ''' <summary>
     ''' 该 Mod 的更新日志网址。
     ''' </summary>
@@ -183,21 +194,27 @@ Public Class LocalResourceFile
         Json.Add("ChangelogUrls", New JArray(ChangelogUrls))
         Json.Add("OnlineDataLoaded", OnlineDataLoaded)
         If ProjectVersion IsNot Nothing Then Json.Add("Version", ProjectVersion.ToCacheJson())
-        If UpdateFile IsNot Nothing Then Json.Add("UpdateFile", UpdateFile.ToCacheJson())
+        If UpdateFile IsNot Nothing Then
+            Json.Add("UpdateFile", UpdateFile.ToCacheJson())
+            Json.Add("UpdateSources", CInt(UpdateSources))
+        End If
         Return Json
     End Function
     ''' <summary>
     ''' 从 JSON 中读取网络信息。
     ''' </summary>
-    Public Sub FromJson(Json As JObject)
-        OnlineDataLoaded = Json("OnlineDataLoaded")
+    Public Sub FromJson(Json As JObject, Optional LoadUpdates As Boolean = True)
+        OnlineDataLoaded = LoadUpdates AndAlso Json.Value(Of Boolean)("OnlineDataLoaded")
         ModrinthId = Json("ModrinthId")
         CurseForgeId = Json("CurseForgeId")
         If Json.ContainsKey("RequiredVersions") Then RequiredVersions = Json("RequiredVersions").ToObject(Of Dictionary(Of String, String))
         If Json.ContainsKey("Project") Then Project = New ResourceProject(Json("Project"))
-        If Json.ContainsKey("ChangelogUrls") Then ChangelogUrls = Json("ChangelogUrls").ToObject(Of List(Of String))
         If Json.ContainsKey("Version") Then ProjectVersion = ResourceVersion.FromCacheJson(Json("Version"))
-        If Json.ContainsKey("UpdateFile") Then UpdateFile = ResourceVersion.FromCacheJson(Json("UpdateFile"))
+        If LoadUpdates AndAlso Json.ContainsKey("UpdateFile") AndAlso Json.ContainsKey("UpdateSources") Then
+            UpdateSources = Json("UpdateSources").ToObject(Of ResourcePlatforms)
+            If Json.ContainsKey("ChangelogUrls") Then ChangelogUrls = Json("ChangelogUrls").ToObject(Of List(Of String))
+            UpdateFile = ResourceVersion.FromCacheJson(Json("UpdateFile"))
+        End If
     End Sub
 
     ''' <summary>
@@ -208,7 +225,8 @@ Public Class LocalResourceFile
             Return HasUpdateFor(PageInstanceLeft.Instance)
         End Get
     End Property
-    Public Function HasUpdateFor(Instance As McInstance) As Boolean
+    Public Function HasUpdateFor(Instance As McInstance, Optional Source As ResourcePlatforms = ResourcePlatforms.Any) As Boolean
+        If Source <> ResourcePlatforms.Any AndAlso (UpdateSources And Source) = 0 Then Return False
         Return UpdateFile IsNot Nothing AndAlso Not Settings.Get(Of Boolean)("UiHiddenFunctionModUpdate") AndAlso Not Settings.Get(Of Boolean)("VersionAdvanceDisableModUpdate", Instance:=Instance)
     End Function
 

@@ -468,7 +468,7 @@ Public Class PageResource
         Dim Key = Project.InstallKey
         Dim Preparing = Choosing.Contains((Folder, Key))
         Dim Busy = Preparing OrElse Running.Values.Any(Function(t) PathUtils.IsSame(t.Folder, Folder) AndAlso t.Projects.Contains(Key))
-        Dim CanUpdate = Not Busy AndAlso Local IsNot Nothing AndAlso Local.IsEnabled AndAlso Local.HasUpdateFor(Target)
+        Dim CanUpdate = Not Busy AndAlso Local IsNot Nothing AndAlso Local.IsEnabled AndAlso Local.HasUpdateFor(Target, Project.Platform)
         Row.StateIcon.Visibility = (Not Busy).ToVisibility()
         Row.ActionIcon.Visibility = Busy.ToVisibility()
         Row.BtnAction.ColorType = If(Busy OrElse Local Is Nothing OrElse CanUpdate, MyButton.ColorState.Highlight, MyButton.ColorState.Normal)
@@ -503,7 +503,7 @@ Public Class PageResource
     Private Async Function ChooseFiles(Row As MyResourceItem, Instance As McInstance, LocalMods As List(Of LocalResourceFile), Local As LocalResourceFile) As Task(Of ResourceInstall)
         Dim Request = Row.Request
         Dim Project = DirectCast(Row.Tag, ResourceProject)
-        Dim PreferCurrent = Local IsNot Nothing AndAlso Not Local.HasUpdateFor(Instance)
+        Dim PreferCurrent = Local IsNot Nothing AndAlso Not Local.HasUpdateFor(Instance, Project.Platform)
         Dim IsModPack = Request.Type = ResourceTypes.ModPack
         Dim Direct = IsModPack OrElse (Not PreferCurrent AndAlso Request.GameVersion IsNot Nothing AndAlso
             (Request.Type <> ResourceTypes.Mod OrElse Request.ModLoaders.Flags.IsSingle))
