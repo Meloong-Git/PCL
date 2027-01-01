@@ -351,8 +351,14 @@ Public Class PageResource
         Dim Shadow = PanFilterMenu.Margin
         Dim Pos = Group.TranslatePoint(New Point(-Shadow.Left, Group.ActualHeight + 5 - Shadow.Top), PanAlways)
         PopupFilter.PlacementRectangle = New Rect(Pos.X, Pos.Y, PanFilterMenu.Width + Shadow.Left + Shadow.Right, 0)
+        FilterOpenOffset = VerticalOffset
         PopupFilter.Open(Group.PanBack)
         Group.SetMenuOpen(True)
+    End Sub
+    Private FilterOpenOffset As Double
+    Private Sub FilterCloseOnScroll() Handles Me.ScrollChanged
+        'WPF 的 Popup 不会跟随 ScrollViewer 滚动，列表滚动时直接收起菜单
+        If PopupFilter.IsOpen AndAlso VerticalOffset <> FilterOpenOffset Then PopupFilter.IsOpen = False
     End Sub
     Private Sub OptionClick(sender As Object, e As RoutedEventArgs)
         StartNewSearch(DirectCast(PanOptions.DataContext, ResourceFilter))
