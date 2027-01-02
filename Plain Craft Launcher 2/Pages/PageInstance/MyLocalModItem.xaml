@@ -52,5 +52,6 @@
     </StackPanel>
     <TextBlock x:Name="LabInfo" Grid.Row="2" Grid.Column="4" VerticalAlignment="Bottom" Margin="0,0,3,1"
                TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{StaticResource ColorBrushGray4}"
-               IsHitTestVisible="False" SnapsToDevicePixels="False" UseLayoutRounding="False" />
+               IsHitTestVisible="True" ToolTipService.InitialShowDelay="300"
+               SnapsToDevicePixels="False" UseLayoutRounding="False" />
 </Grid>

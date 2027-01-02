@@ -135,6 +135,7 @@ Public Class LocalResourceFile
         Set(value As ResourceProject)
             _Project = value
             RaiseEvent OnUpdate(Me)
+            If value IsNot Nothing Then ResourceSearcher.TranslateProjects({value})
         End Set
     End Property
     Private _Project As ResourceProject
